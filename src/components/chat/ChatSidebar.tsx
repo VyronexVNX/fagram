@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Settings, Edit, Users, ChevronDown } from "lucide-react";
+import { Search, Settings, Users, ChevronDown, LogOut, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { NewChatDialog } from "./NewChatDialog";
 
 interface Chat {
   id: string;
@@ -20,10 +21,21 @@ interface ChatSidebarProps {
   chats: Chat[];
   selectedChatId: string | null;
   onSelectChat: (id: string) => void;
-  currentUser: { displayName: string; avatar?: string } | null;
+  currentUser: { displayName: string; avatar?: string; userId: string } | null;
+  onConversationCreated: (conversationId: string) => void;
+  onSignOut: () => void;
+  isLoading?: boolean;
 }
 
-export function ChatSidebar({ chats, selectedChatId, onSelectChat, currentUser }: ChatSidebarProps) {
+export function ChatSidebar({ 
+  chats, 
+  selectedChatId, 
+  onSelectChat, 
+  currentUser, 
+  onConversationCreated,
+  onSignOut,
+  isLoading 
+}: ChatSidebarProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredChats = chats.filter((chat) =>
@@ -46,19 +58,20 @@ export function ChatSidebar({ chats, selectedChatId, onSelectChat, currentUser }
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {currentUser?.userId && (
+            <NewChatDialog 
+              currentUserId={currentUser.userId} 
+              onConversationCreated={onConversationCreated} 
+            />
+          )}
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            onClick={onSignOut}
             className="p-2 rounded-full hover:bg-muted transition-colors"
+            title="Sign out"
           >
-            <Edit className="h-5 w-5 text-muted-foreground" />
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
-          >
-            <Settings className="h-5 w-5 text-muted-foreground" />
+            <LogOut className="h-5 w-5 text-muted-foreground" />
           </motion.button>
         </div>
       </div>
@@ -105,50 +118,65 @@ export function ChatSidebar({ chats, selectedChatId, onSelectChat, currentUser }
 
       {/* Chat list */}
       <div className="flex-1 overflow-y-auto scrollbar-hide">
-        {filteredChats.map((chat, index) => (
-          <motion.div
-            key={chat.id}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: index * 0.05 }}
-            onClick={() => onSelectChat(chat.id)}
-            className={`flex items-center gap-3 p-3 mx-2 rounded-xl cursor-pointer transition-all duration-200 ${
-              selectedChatId === chat.id
-                ? "bg-primary/10 border border-primary/20"
-                : "hover:bg-muted/50"
-            }`}
-          >
-            <div className="relative">
-              <Avatar className="h-12 w-12">
-                <AvatarImage src={chat.avatar} />
-                <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold">
-                  {chat.name.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-              {chat.isOnline && (
-                <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-fagram-online border-2 border-card" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-foreground truncate">{chat.name}</span>
-                <span className="text-xs text-muted-foreground">{chat.time}</span>
-              </div>
-              <div className="flex items-center justify-between mt-0.5">
-                {chat.isTyping ? (
-                  <span className="text-sm text-primary italic">typing...</span>
-                ) : (
-                  <span className="text-sm text-muted-foreground truncate">{chat.lastMessage}</span>
-                )}
-                {chat.unreadCount > 0 && (
-                  <Badge className="gradient-primary text-primary-foreground text-xs h-5 min-w-5 flex items-center justify-center rounded-full border-0">
-                    {chat.unreadCount}
-                  </Badge>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-6 w-6 text-primary animate-spin" />
+          </div>
+        ) : filteredChats.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center px-4">
+            <p className="text-muted-foreground text-sm">
+              {searchQuery ? "No chats found" : "No conversations yet"}
+            </p>
+            <p className="text-muted-foreground/70 text-xs mt-1">
+              {!searchQuery && "Click the + button to start a new chat"}
+            </p>
+          </div>
+        ) : (
+          filteredChats.map((chat, index) => (
+            <motion.div
+              key={chat.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.05 }}
+              onClick={() => onSelectChat(chat.id)}
+              className={`flex items-center gap-3 p-3 mx-2 rounded-xl cursor-pointer transition-all duration-200 ${
+                selectedChatId === chat.id
+                  ? "bg-primary/10 border border-primary/20"
+                  : "hover:bg-muted/50"
+              }`}
+            >
+              <div className="relative">
+                <Avatar className="h-12 w-12">
+                  <AvatarImage src={chat.avatar} />
+                  <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold">
+                    {chat.name.charAt(0)}
+                  </AvatarFallback>
+                </Avatar>
+                {chat.isOnline && (
+                  <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-fagram-online border-2 border-card" />
                 )}
               </div>
-            </div>
-          </motion.div>
-        ))}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-foreground truncate">{chat.name}</span>
+                  <span className="text-xs text-muted-foreground">{chat.time}</span>
+                </div>
+                <div className="flex items-center justify-between mt-0.5">
+                  {chat.isTyping ? (
+                    <span className="text-sm text-primary italic">typing...</span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground truncate">{chat.lastMessage}</span>
+                  )}
+                  {chat.unreadCount > 0 && (
+                    <Badge className="gradient-primary text-primary-foreground text-xs h-5 min-w-5 flex items-center justify-center rounded-full border-0">
+                      {chat.unreadCount}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          ))
+        )}
       </div>
     </div>
   );
