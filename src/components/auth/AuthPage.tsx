@@ -5,6 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { TelegramLoginButton } from "./TelegramLoginButton";
+
+// Your bot username (without the @)
+const TELEGRAM_BOT_NAME = "FagramAuthBot";
 
 export function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -89,6 +93,21 @@ export function AuthPage() {
           transition={{ duration: 0.5, delay: 0.1 }}
           className="glass-panel rounded-2xl p-6 shadow-xl"
         >
+          {/* Telegram Login */}
+          <div className="mb-6">
+            <TelegramLoginButton botName={TELEGRAM_BOT_NAME} />
+          </div>
+
+          {/* Divider */}
+          <div className="relative mb-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-2 text-muted-foreground">Or continue with email</span>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <AnimatePresence mode="wait">
               {!isLogin && (

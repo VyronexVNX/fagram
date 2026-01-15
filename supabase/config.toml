@@ -2,3 +2,6 @@ project_id = "uyzxmemjwskhbaalebrr"
 
 [functions.telegram-api]
 verify_jwt = false
+
+[functions.telegram-auth]
+verify_jwt = false
