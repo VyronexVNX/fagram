@@ -5,96 +5,15 @@ import { ChatArea } from "@/components/chat/ChatArea";
 import { EmptyChat } from "@/components/chat/EmptyChat";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { useAuth } from "@/hooks/useAuth";
+import { useConversations } from "@/hooks/useConversations";
+import { useMessages } from "@/hooks/useMessages";
 import { Loader2 } from "lucide-react";
 
-// Demo data for showcasing the UI
-const demoChats = [
-  {
-    id: "1",
-    name: "Alex Johnson",
-    avatar: undefined as string | undefined,
-    lastMessage: "That sounds great! Let me know when you're free 🎉",
-    time: "2:34 PM",
-    unreadCount: 3,
-    isOnline: true,
-    isTyping: true,
-  },
-  {
-    id: "2",
-    name: "Design Team",
-    avatar: undefined as string | undefined,
-    lastMessage: "Sarah: The new mockups are ready for review",
-    time: "1:22 PM",
-    unreadCount: 12,
-    isOnline: false,
-    isTyping: false,
-  },
-  {
-    id: "3",
-    name: "Emma Wilson",
-    avatar: undefined as string | undefined,
-    lastMessage: "Thanks for the help yesterday!",
-    time: "12:45 PM",
-    unreadCount: 0,
-    isOnline: true,
-    isTyping: false,
-  },
-  {
-    id: "4",
-    name: "Tech News Channel",
-    avatar: undefined as string | undefined,
-    lastMessage: "🚀 Breaking: AI breakthrough announced...",
-    time: "11:30 AM",
-    unreadCount: 5,
-    isOnline: false,
-    isTyping: false,
-  },
-  {
-    id: "5",
-    name: "Michael Chen",
-    avatar: undefined as string | undefined,
-    lastMessage: "See you at the meeting tomorrow!",
-    time: "Yesterday",
-    unreadCount: 0,
-    isOnline: false,
-    isTyping: false,
-  },
-  {
-    id: "6",
-    name: "Coffee Lovers ☕",
-    avatar: undefined as string | undefined,
-    lastMessage: "James: Anyone tried that new café downtown?",
-    time: "Yesterday",
-    unreadCount: 0,
-    isOnline: false,
-    isTyping: false,
-  },
-];
-
-const demoMessages: Record<string, any[]> = {
-  "1": [
-    { id: "m1", content: "Hey! How are you doing?", senderId: "other", timestamp: new Date(Date.now() - 3600000), isRead: true },
-    { id: "m2", content: "I'm doing great! Just finished that project we talked about 💪", senderId: "me", timestamp: new Date(Date.now() - 3000000), isRead: true },
-    { id: "m3", content: "That's awesome! Can't wait to see it", senderId: "other", timestamp: new Date(Date.now() - 2400000), isRead: true },
-    { id: "m4", content: "I'll send you the link soon", senderId: "me", timestamp: new Date(Date.now() - 1800000), isRead: true },
-    { id: "m5", content: "Perfect! Want to grab coffee and discuss?", senderId: "other", timestamp: new Date(Date.now() - 1200000), isRead: true },
-    { id: "m6", content: "That sounds great! Let me know when you're free 🎉", senderId: "other", timestamp: new Date(Date.now() - 600000), isRead: false },
-  ],
-  "2": [
-    { id: "m1", content: "Team, I've updated the design system", senderId: "other", timestamp: new Date(Date.now() - 7200000), isRead: true },
-    { id: "m2", content: "Great work! The new colors look amazing", senderId: "me", timestamp: new Date(Date.now() - 5400000), isRead: true },
-    { id: "m3", content: "The new mockups are ready for review", senderId: "other", timestamp: new Date(Date.now() - 3600000), isRead: false },
-  ],
-  "3": [
-    { id: "m1", content: "Thanks for the help yesterday!", senderId: "other", timestamp: new Date(Date.now() - 86400000), isRead: true },
-    { id: "m2", content: "Anytime! Let me know if you need anything else 😊", senderId: "me", timestamp: new Date(Date.now() - 82800000), isRead: true },
-  ],
-};
-
 const Index = () => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading: authLoading, signOut } = useAuth();
+  const { conversations, isLoading: conversationsLoading } = useConversations(user?.id);
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
-  const [localMessages, setLocalMessages] = useState<Record<string, any[]>>(demoMessages);
+  const { messages, sendMessage } = useMessages(selectedChatId);
   const [isMobileView, setIsMobileView] = useState(window.innerWidth < 768);
 
   useEffect(() => {
@@ -103,7 +22,7 @@ const Index = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  if (isLoading) {
+  if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <motion.div
@@ -125,32 +44,28 @@ const Index = () => {
     return <AuthPage />;
   }
 
-  const selectedChat = demoChats.find((chat) => chat.id === selectedChatId);
-  const currentMessages = selectedChatId ? localMessages[selectedChatId] || [] : [];
+  const selectedChat = conversations.find((chat) => chat.id === selectedChatId);
 
   const handleSendMessage = (content: string) => {
-    if (!selectedChatId) return;
-    
-    const newMessage = {
-      id: `m${Date.now()}`,
-      content,
-      senderId: "me",
-      timestamp: new Date(),
-      isRead: false,
-    };
-
-    setLocalMessages((prev) => ({
-      ...prev,
-      [selectedChatId]: [...(prev[selectedChatId] || []), newMessage],
-    }));
+    if (!selectedChatId || !user) return;
+    sendMessage(content, user.id);
   };
 
   const handleSelectChat = (id: string) => {
     setSelectedChatId(id);
   };
 
+  const handleConversationCreated = (conversationId: string) => {
+    setSelectedChatId(conversationId);
+  };
+
   const handleBack = () => {
     setSelectedChatId(null);
+  };
+
+  const currentUser = {
+    displayName: user.email?.split("@")[0] || "User",
+    userId: user.id,
   };
 
   // Mobile view: show either sidebar or chat
@@ -162,8 +77,8 @@ const Index = () => {
             chatName={selectedChat.name}
             chatAvatar={selectedChat.avatar}
             isOnline={selectedChat.isOnline}
-            messages={currentMessages}
-            currentUserId="me"
+            messages={messages}
+            currentUserId={user.id}
             isTyping={selectedChat.isTyping}
             onSendMessage={handleSendMessage}
             onBack={handleBack}
@@ -171,10 +86,13 @@ const Index = () => {
           />
         ) : (
           <ChatSidebar
-            chats={demoChats}
+            chats={conversations}
             selectedChatId={selectedChatId}
             onSelectChat={handleSelectChat}
-            currentUser={{ displayName: user.email?.split("@")[0] || "User" }}
+            currentUser={currentUser}
+            onConversationCreated={handleConversationCreated}
+            onSignOut={signOut}
+            isLoading={conversationsLoading}
           />
         )}
       </div>
@@ -191,10 +109,13 @@ const Index = () => {
         className="w-80 xl:w-96 flex-shrink-0"
       >
         <ChatSidebar
-          chats={demoChats}
+          chats={conversations}
           selectedChatId={selectedChatId}
           onSelectChat={handleSelectChat}
-          currentUser={{ displayName: user.email?.split("@")[0] || "User" }}
+          currentUser={currentUser}
+          onConversationCreated={handleConversationCreated}
+          onSignOut={signOut}
+          isLoading={conversationsLoading}
         />
       </motion.div>
       <motion.div
@@ -208,8 +129,8 @@ const Index = () => {
             chatName={selectedChat.name}
             chatAvatar={selectedChat.avatar}
             isOnline={selectedChat.isOnline}
-            messages={currentMessages}
-            currentUserId="me"
+            messages={messages}
+            currentUserId={user.id}
             isTyping={selectedChat.isTyping}
             onSendMessage={handleSendMessage}
           />
