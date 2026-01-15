@@ -29,30 +29,30 @@ export function MessageBubble({ message, isSent, showAvatar, chatAvatar, chatNam
       className={`flex items-end gap-2 ${isSent ? "justify-end" : "justify-start"}`}
     >
       {!isSent && showAvatar && (
-        <Avatar className="h-8 w-8">
+        <Avatar className="h-7 w-7">
           <AvatarImage src={chatAvatar} />
-          <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground text-xs font-semibold">
+          <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground text-[10px] font-semibold">
             {chatName.charAt(0)}
           </AvatarFallback>
         </Avatar>
       )}
-      {!isSent && !showAvatar && <div className="w-8" />}
+      {!isSent && !showAvatar && <div className="w-7" />}
       
       <div
-        className={`max-w-[70%] px-4 py-2.5 ${
+        className={`max-w-[70%] px-3 py-2 ${
           isSent ? "message-bubble-sent text-primary-foreground" : "message-bubble-received text-foreground"
         }`}
       >
-        <p className="text-[15px] leading-relaxed break-words">{message.content}</p>
-        <div className={`flex items-center gap-1 mt-1 ${isSent ? "justify-end" : "justify-start"}`}>
-          <span className={`text-[11px] ${isSent ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+        <p className="text-sm leading-relaxed break-words">{message.content}</p>
+        <div className={`flex items-center gap-1 mt-0.5 ${isSent ? "justify-end" : "justify-start"}`}>
+          <span className={`text-[10px] ${isSent ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
             {format(message.timestamp, "HH:mm")}
           </span>
           {isSent && (
             message.isRead ? (
-              <CheckCheck className="h-3.5 w-3.5 text-primary-foreground/70" />
+              <CheckCheck className="h-3 w-3 text-primary-foreground/70" />
             ) : (
-              <Check className="h-3.5 w-3.5 text-primary-foreground/70" />
+              <Check className="h-3 w-3 text-primary-foreground/70" />
             )
           )}
         </div>

@@ -69,27 +69,27 @@ export function ChatArea({
   return (
     <div className="flex h-full flex-col bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-border glass-panel">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between p-3 border-b border-border glass-panel">
+        <div className="flex items-center gap-2.5">
           {showBackButton && (
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={onBack}
-              className="p-2 rounded-full hover:bg-muted transition-colors md:hidden"
+              className="p-1.5 rounded-full hover:bg-muted transition-colors md:hidden"
             >
-              <ArrowLeft className="h-5 w-5 text-muted-foreground" />
+              <ArrowLeft className="h-4 w-4 text-muted-foreground" />
             </motion.button>
           )}
-          <Avatar className="h-10 w-10">
+          <Avatar className="h-9 w-9">
             <AvatarImage src={chatAvatar} />
-            <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold">
+            <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
               {chatName.charAt(0)}
             </AvatarFallback>
           </Avatar>
           <div>
-            <h2 className="font-semibold text-foreground">{chatName}</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="font-semibold text-sm text-foreground">{chatName}</h2>
+            <p className="text-xs text-muted-foreground">
               {isTyping ? (
                 <span className="text-primary">typing...</span>
               ) : isOnline ? (
@@ -100,27 +100,27 @@ export function ChatArea({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
+            className="p-1.5 rounded-full hover:bg-muted transition-colors"
           >
-            <Phone className="h-5 w-5 text-muted-foreground" />
+            <Phone className="h-4 w-4 text-muted-foreground" />
           </motion.button>
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
+            className="p-1.5 rounded-full hover:bg-muted transition-colors"
           >
-            <Video className="h-5 w-5 text-muted-foreground" />
+            <Video className="h-4 w-4 text-muted-foreground" />
           </motion.button>
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
+            className="p-1.5 rounded-full hover:bg-muted transition-colors"
           >
-            <MoreVertical className="h-5 w-5 text-muted-foreground" />
+            <MoreVertical className="h-4 w-4 text-muted-foreground" />
           </motion.button>
         </div>
       </div>
@@ -147,14 +147,14 @@ export function ChatArea({
       </div>
 
       {/* Input */}
-      <div className="p-4 border-t border-border glass-panel">
+      <div className="p-3 border-t border-border glass-panel">
         <div className="flex items-center gap-2">
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
+            className="p-1.5 rounded-full hover:bg-muted transition-colors"
           >
-            <Paperclip className="h-5 w-5 text-muted-foreground" />
+            <Paperclip className="h-4 w-4 text-muted-foreground" />
           </motion.button>
           <div className="flex-1 relative">
             <Input
@@ -162,10 +162,10 @@ export function ChatArea({
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              className="pr-10 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full"
+              className="pr-9 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full h-9 text-sm"
             />
             <button className="absolute right-3 top-1/2 -translate-y-1/2">
-              <Smile className="h-5 w-5 text-muted-foreground hover:text-primary transition-colors" />
+              <Smile className="h-4 w-4 text-muted-foreground hover:text-primary transition-colors" />
             </button>
           </div>
           <motion.button
@@ -173,7 +173,7 @@ export function ChatArea({
             whileTap={{ scale: 0.95 }}
             onClick={handleSend}
             disabled={!newMessage.trim()}
-            className={`p-3 rounded-full transition-all duration-200 ${
+            className={`p-2.5 rounded-full transition-all duration-200 ${
               newMessage.trim()
                 ? "gradient-primary text-primary-foreground glow-primary"
                 : "bg-muted text-muted-foreground"
@@ -187,7 +187,7 @@ export function ChatArea({
                   animate={{ scale: 1, rotate: 0 }}
                   exit={{ scale: 0, rotate: 90 }}
                 >
-                  <Send className="h-5 w-5" />
+                  <Send className="h-4 w-4" />
                 </motion.div>
               ) : (
                 <motion.div
@@ -196,7 +196,7 @@ export function ChatArea({
                   animate={{ scale: 1 }}
                   exit={{ scale: 0 }}
                 >
-                  <Mic className="h-5 w-5" />
+                  <Mic className="h-4 w-4" />
                 </motion.div>
               )}
             </AnimatePresence>

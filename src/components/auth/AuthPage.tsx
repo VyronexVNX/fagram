@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageCircle, Mail, Lock, User, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, User, ArrowRight, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { TelegramLoginButton } from "./TelegramLoginButton";
+import { FagramLogo } from "@/components/FagramLogo";
 
 // Your bot username (without the @)
 const TELEGRAM_BOT_NAME = "FagramAuthBot";
@@ -71,18 +72,13 @@ export function AuthPage() {
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.5 }}
-          className="text-center mb-8"
+          className="text-center mb-6"
         >
-          <div className="inline-flex items-center justify-center mb-4">
-            <div className="relative">
-              <div className="absolute inset-0 gradient-primary rounded-full blur-xl opacity-40" />
-              <div className="relative gradient-primary p-4 rounded-full glow-primary">
-                <MessageCircle className="h-8 w-8 text-primary-foreground" />
-              </div>
-            </div>
+          <div className="inline-flex items-center justify-center mb-3">
+            <FagramLogo size="lg" showGlow />
           </div>
-          <h1 className="font-display text-4xl font-bold gradient-text mb-2">Fagram</h1>
-          <p className="text-muted-foreground">
+          <h1 className="font-display text-2xl font-bold gradient-text mb-1">Fagram</h1>
+          <p className="text-sm text-muted-foreground">
             {isLogin ? "Welcome back! Sign in to continue." : "Create your account to get started."}
           </p>
         </motion.div>
@@ -118,8 +114,8 @@ export function AuthPage() {
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       type="text"
                       placeholder="Username"
@@ -135,25 +131,25 @@ export function AuthPage() {
             </AnimatePresence>
 
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="email"
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="pl-10 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary h-12 rounded-xl"
+                className="pl-10 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary h-11 rounded-xl text-sm"
                 required
               />
             </div>
 
             <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="password"
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="pl-10 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary h-12 rounded-xl"
+                className="pl-10 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary h-11 rounded-xl text-sm"
                 required
                 minLength={6}
               />
@@ -162,24 +158,24 @@ export function AuthPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-12 rounded-xl gradient-primary hover:opacity-90 transition-opacity text-primary-foreground font-semibold text-base border-0"
+              className="w-full h-11 rounded-xl gradient-primary hover:opacity-90 transition-opacity text-primary-foreground font-semibold text-sm border-0"
             >
               {isLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <span className="flex items-center gap-2">
                   {isLogin ? "Sign In" : "Create Account"}
-                  <ArrowRight className="h-5 w-5" />
+                  <ArrowRight className="h-4 w-4" />
                 </span>
               )}
             </Button>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="mt-5 text-center">
             <button
               type="button"
               onClick={() => setIsLogin(!isLogin)}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               {isLogin ? (
                 <>
@@ -200,7 +196,7 @@ export function AuthPage() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
-          className="text-center text-sm text-muted-foreground mt-6"
+          className="text-center text-xs text-muted-foreground mt-5"
         >
           By continuing, you agree to Fagram's Terms of Service and Privacy Policy.
         </motion.p>
