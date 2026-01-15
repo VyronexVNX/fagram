@@ -138,7 +138,7 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
       </DialogTrigger>
       <DialogContent className="sm:max-w-md glass-panel border-border">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl gradient-text">Start New Chat</DialogTitle>
+          <DialogTitle className="font-display text-lg gradient-text">Start New Chat</DialogTitle>
         </DialogHeader>
         
         <div className="space-y-4">
@@ -161,21 +161,21 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
             )}
           </div>
 
-          <div className="min-h-[200px] max-h-[300px] overflow-y-auto scrollbar-hide">
+          <div className="min-h-[180px] max-h-[280px] overflow-y-auto scrollbar-hide">
             {isLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 text-primary animate-spin" />
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="h-5 w-5 text-primary animate-spin" />
               </div>
             ) : searchQuery.length < 2 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <UserPlus className="h-10 w-10 text-muted-foreground/50 mb-3" />
-                <p className="text-muted-foreground text-sm">
+              <div className="flex flex-col items-center justify-center py-6 text-center">
+                <UserPlus className="h-8 w-8 text-muted-foreground/50 mb-2" />
+                <p className="text-muted-foreground text-xs">
                   Type at least 2 characters to search for users
                 </p>
               </div>
             ) : users.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <p className="text-muted-foreground">No users found</p>
+              <div className="flex flex-col items-center justify-center py-6 text-center">
+                <p className="text-muted-foreground text-sm">No users found</p>
               </div>
             ) : (
               <AnimatePresence mode="popLayout">
@@ -188,29 +188,29 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
                     transition={{ delay: index * 0.05 }}
                     onClick={() => handleStartConversation(user)}
                     disabled={isCreating === user.user_id}
-                    className="flex items-center gap-3 w-full p-3 rounded-xl hover:bg-muted/50 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-2.5 w-full p-2.5 rounded-xl hover:bg-muted/50 transition-colors disabled:opacity-50"
                   >
                     <div className="relative">
-                      <Avatar className="h-12 w-12">
+                      <Avatar className="h-10 w-10">
                         <AvatarImage src={user.avatar_url || undefined} />
-                        <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold">
+                        <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
                           {(user.display_name || user.username).charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       {user.is_online && (
-                        <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-fagram-online border-2 border-card" />
+                        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-fagram-online border-2 border-card" />
                       )}
                     </div>
                     <div className="flex-1 text-left">
-                      <p className="font-semibold text-foreground">
+                      <p className="font-semibold text-sm text-foreground">
                         {user.display_name || user.username}
                       </p>
-                      <p className="text-sm text-muted-foreground">@{user.username}</p>
+                      <p className="text-xs text-muted-foreground">@{user.username}</p>
                     </div>
                     {isCreating === user.user_id ? (
-                      <Loader2 className="h-5 w-5 text-primary animate-spin" />
+                      <Loader2 className="h-4 w-4 text-primary animate-spin" />
                     ) : (
-                      <MessageCirclePlus className="h-5 w-5 text-primary" />
+                      <MessageCirclePlus className="h-4 w-4 text-primary" />
                     )}
                   </motion.button>
                 ))}
