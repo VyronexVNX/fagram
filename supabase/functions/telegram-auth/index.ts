@@ -94,91 +94,45 @@ serve(async (req) => {
     const existingUser = existingUsers?.users?.find(u => u.email === telegramEmail);
 
     let userId: string;
-    let session: any;
+    const tempPassword = crypto.randomUUID();
 
     if (existingUser) {
-      // User exists, create a session
       userId = existingUser.id;
-      
-      // Generate a magic link token for the user
-      const { data: signInData, error: signInError } = await supabase.auth.admin.generateLink({
-        type: 'magiclink',
-        email: telegramEmail,
-      });
-
-      if (signInError) {
-        console.error('Sign in error:', signInError);
-        throw signInError;
-      }
-
-      // Use the token to sign in
-      const { data: sessionData, error: sessionError } = await supabase.auth.verifyOtp({
-        token_hash: signInData.properties?.hashed_token || '',
-        type: 'magiclink',
-      });
-
-      if (sessionError) {
-        // Fallback: create a new session directly
-        const { data: userData, error: userError } = await supabase.auth.admin.getUserById(userId);
-        if (userError) throw userError;
-        
-        session = { user: userData.user };
-      } else {
-        session = sessionData.session;
-      }
-
-      // Update profile with latest Telegram data
-      await supabase
-        .from('profiles')
-        .update({
-          display_name: displayName,
-          avatar_url: authData.photo_url || null,
-          username: username,
-        })
-        .eq('user_id', userId);
-
+      await supabase.auth.admin.updateUserById(userId, { password: tempPassword });
     } else {
-      // Create new user
-      const tempPassword = crypto.randomUUID();
-      
       const { data: newUser, error: createError } = await supabase.auth.admin.createUser({
         email: telegramEmail,
         password: tempPassword,
         email_confirm: true,
         user_metadata: {
           telegram_id: authData.id,
-          username: username,
+          username,
           display_name: displayName,
           avatar_url: authData.photo_url,
         },
       });
-
       if (createError) {
         console.error('Create user error:', createError);
         throw createError;
       }
-
       userId = newUser.user.id;
-
-      // Update the auto-created profile with Telegram data
-      await supabase
-        .from('profiles')
-        .update({
-          display_name: displayName,
-          avatar_url: authData.photo_url || null,
-          username: username,
-        })
-        .eq('user_id', userId);
-
-      // Sign in the new user
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: telegramEmail,
-        password: tempPassword,
-      });
-
-      if (signInError) throw signInError;
-      session = signInData.session;
     }
+
+    await supabase
+      .from('profiles')
+      .update({
+        display_name: displayName,
+        avatar_url: authData.photo_url || null,
+        username,
+      })
+      .eq('user_id', userId);
+
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      email: telegramEmail,
+      password: tempPassword,
+    });
+    if (signInError) throw signInError;
+    const session = signInData.session;
 
     console.log('Telegram auth successful for user:', userId);
 
