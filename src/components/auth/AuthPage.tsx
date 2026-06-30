@@ -8,9 +8,6 @@ import { toast } from "sonner";
 import { TelegramLoginButton } from "./TelegramLoginButton";
 import { FagramLogo } from "@/components/FagramLogo";
 
-// Your bot username (without the @)
-const TELEGRAM_BOT_NAME = "FagramAuthBot";
-
 export function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -91,7 +88,7 @@ export function AuthPage() {
         >
           {/* Telegram Login */}
           <div className="mb-6">
-            <TelegramLoginButton botName={TELEGRAM_BOT_NAME} />
+            <TelegramLoginButton />
           </div>
 
           {/* Divider */}
