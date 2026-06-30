@@ -1,45 +1,87 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { Loader2, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { startTelegramLogin } from "@/lib/telegramOAuth";
+import { supabase } from "@/integrations/supabase/client";
 
-interface Props {
-  onAuthSuccess?: () => void;
+interface TelegramAuthData {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+  auth_date: number;
+  hash: string;
 }
 
-export function TelegramLoginButton(_: Props) {
+declare global {
+  interface Window {
+    onTelegramAuth?: (user: TelegramAuthData) => void;
+  }
+}
+
+const BOT_USERNAME = "FagramAuthBot";
+
+export function TelegramLoginButton({ onAuthSuccess }: { onAuthSuccess?: () => void } = {}) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleClick = async () => {
-    setLoading(true);
-    try {
-      await startTelegramLogin();
-      // browser redirects away
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || "Could not start Telegram sign-in");
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    window.onTelegramAuth = async (user: TelegramAuthData) => {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase.functions.invoke("telegram-auth", {
+          body: user,
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || "Authentication failed");
+
+        if (data.session?.access_token && data.session?.refresh_token) {
+          const { error: sessErr } = await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+          });
+          if (sessErr) throw sessErr;
+        }
+
+        toast.success(`Welcome, ${data.user.display_name}!`);
+        onAuthSuccess?.();
+      } catch (e: any) {
+        console.error("Telegram auth error:", e);
+        toast.error(e?.message || "Failed to authenticate with Telegram");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const el = containerRef.current;
+    if (!el) return;
+    el.innerHTML = "";
+
+    const script = document.createElement("script");
+    script.src = "https://telegram.org/js/telegram-widget.js?22";
+    script.async = true;
+    script.setAttribute("data-telegram-login", BOT_USERNAME);
+    script.setAttribute("data-size", "large");
+    script.setAttribute("data-radius", "10");
+    script.setAttribute("data-onauth", "onTelegramAuth(user)");
+    script.setAttribute("data-request-access", "write");
+    el.appendChild(script);
+
+    return () => {
+      el.innerHTML = "";
+      delete window.onTelegramAuth;
+    };
+  }, [onAuthSuccess]);
 
   return (
-    <motion.button
-      type="button"
-      onClick={handleClick}
-      disabled={loading}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#229ED9] hover:bg-[#1f8fc4] transition-colors text-white font-semibold text-sm disabled:opacity-60"
-    >
-      {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        <>
-          <Send className="h-4 w-4" />
-          Continue with Telegram
-        </>
+    <div className="flex flex-col items-center gap-2">
+      <div ref={containerRef} className="flex justify-center min-h-[44px]" />
+      {loading && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Signing you in…
+        </div>
       )}
-    </motion.button>
+    </div>
   );
 }
