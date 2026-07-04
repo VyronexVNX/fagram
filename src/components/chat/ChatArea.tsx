@@ -37,6 +37,7 @@ export function ChatArea({
   onSendMessage,
   onBack,
   showBackButton = false,
+  loading = false,
 }: ChatAreaProps) {
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
