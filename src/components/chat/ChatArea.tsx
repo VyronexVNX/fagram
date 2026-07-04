@@ -24,6 +24,7 @@ interface ChatAreaProps {
   onSendMessage: (content: string) => void;
   onBack?: () => void;
   showBackButton?: boolean;
+  loading?: boolean;
 }
 
 export function ChatArea({
@@ -36,6 +37,7 @@ export function ChatArea({
   onSendMessage,
   onBack,
   showBackButton = false,
+  loading = false,
 }: ChatAreaProps) {
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
