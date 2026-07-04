@@ -24,6 +24,7 @@ interface ChatAreaProps {
   onSendMessage: (content: string) => void;
   onBack?: () => void;
   showBackButton?: boolean;
+  loading?: boolean;
 }
 
 export function ChatArea({
