@@ -3,16 +3,12 @@ import { computeCheck } from "telegram/Password";
 import { getClient, saveSession, clearSession, resetClient } from "./client";
 
 export async function sendCode(phone: string): Promise<{ phoneCodeHash: string }> {
-  const client = await getClient();
-  const { apiId, apiHash } = (client as any)._initWith
-    ? (client as any)._initWith
-    : { apiId: (client as any).apiId, apiHash: (client as any).apiHash };
-
+  const client: any = await getClient();
   const result: any = await client.invoke(
     new Api.auth.SendCode({
       phoneNumber: phone,
-      apiId: apiId,
-      apiHash: apiHash,
+      apiId: client.apiId,
+      apiHash: client.apiHash,
       settings: new Api.CodeSettings({
         allowFlashcall: false,
         currentNumber: true,
