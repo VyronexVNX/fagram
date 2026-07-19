@@ -212,11 +212,18 @@ const Index = () => {
       chatName={selected.name}
       chatAvatar={selected.avatarUrl}
       isOnline={selected.isOnline}
+      isGroup={selected.isGroup || selected.isChannel}
       messages={chatMessages}
       currentUserId={currentUserId}
       isTyping={peerTyping}
       onTyping={notifyTyping}
       onSendMessage={send}
+      onSendAttachment={sendAttachment}
+      onLoadMedia={loadMedia}
+      onRetry={retryFailed}
+      onLoadOlder={loadOlder}
+      loadingMore={loadingMore}
+      hasMore={hasMore}
       onBack={() => setSelectedId(null)}
       showBackButton={isMobile}
       loading={msgsLoading}
