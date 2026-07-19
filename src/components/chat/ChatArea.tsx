@@ -35,6 +35,7 @@ export function ChatArea({
   messages,
   currentUserId,
   isTyping,
+  onTyping,
   onSendMessage,
   onBack,
   showBackButton = false,
