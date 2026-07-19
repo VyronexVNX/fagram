@@ -202,6 +202,8 @@ const Index = () => {
       isOnline={selected.isOnline}
       messages={chatMessages}
       currentUserId={currentUserId}
+      isTyping={peerTyping}
+      onTyping={notifyTyping}
       onSendMessage={send}
       onBack={() => setSelectedId(null)}
       showBackButton={isMobile}
