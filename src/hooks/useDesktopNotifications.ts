@@ -36,7 +36,7 @@ export function useDesktopNotifications(opts: {
 
       if (Notification.permission !== "granted") return;
 
-      const sender = evt.message?.sender;
+      const sender: any = evt.message?.sender;
       const title =
         sender?.title ||
         [sender?.firstName, sender?.lastName].filter(Boolean).join(" ") ||
