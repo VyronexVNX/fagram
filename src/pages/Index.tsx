@@ -11,6 +11,7 @@ import { AuthPage } from "@/components/auth/AuthPage";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useDialogs } from "@/hooks/useDialogs";
 import { useChatMessages } from "@/hooks/useChatMessages";
+import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
 import type { DialogItem } from "@/lib/telegram/dialogs";
 
 function formatTime(d: Date | null): string {
