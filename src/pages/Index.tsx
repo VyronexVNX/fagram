@@ -44,7 +44,21 @@ const Index = () => {
     [dialogs, selectedId]
   );
 
-  const { messages, send, loading: msgsLoading, peerTyping, notifyTyping } = useChatMessages(selected?.peer ?? null);
+  const {
+    messages,
+    send,
+    sendAttachment,
+    retryFailed,
+    loadMedia,
+    loadOlder,
+    loadingMore,
+    hasMore,
+    loading: msgsLoading,
+    peerTyping,
+    notifyTyping,
+  } = useChatMessages(selected?.peer ?? null);
+
+  useDesktopNotifications({ enabled: signedIn, activePeerId: selectedId });
 
   if (status === "loading") {
     return (
