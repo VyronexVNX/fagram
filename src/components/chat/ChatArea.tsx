@@ -164,7 +164,10 @@ export function ChatArea({
             <Input
               placeholder="Type a message..."
               value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
+              onChange={(e) => {
+                setNewMessage(e.target.value);
+                if (e.target.value.trim()) onTyping?.();
+              }}
               onKeyPress={handleKeyPress}
               className="pr-9 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full h-9 text-sm"
             />
