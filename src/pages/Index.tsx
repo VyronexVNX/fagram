@@ -11,6 +11,7 @@ import { AuthPage } from "@/components/auth/AuthPage";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useDialogs } from "@/hooks/useDialogs";
 import { useChatMessages } from "@/hooks/useChatMessages";
+import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
 import type { DialogItem } from "@/lib/telegram/dialogs";
 
 function formatTime(d: Date | null): string {
@@ -43,7 +44,21 @@ const Index = () => {
     [dialogs, selectedId]
   );
 
-  const { messages, send, loading: msgsLoading, peerTyping, notifyTyping } = useChatMessages(selected?.peer ?? null);
+  const {
+    messages,
+    send,
+    sendAttachment,
+    retryFailed,
+    loadMedia,
+    loadOlder,
+    loadingMore,
+    hasMore,
+    loading: msgsLoading,
+    peerTyping,
+    notifyTyping,
+  } = useChatMessages(selected?.peer ?? null);
+
+  useDesktopNotifications({ enabled: signedIn, activePeerId: selectedId });
 
   if (status === "loading") {
     return (
@@ -91,11 +106,8 @@ const Index = () => {
   const currentUserId = String(me?.id ?? "");
 
   const chatMessages = messages.map((m) => ({
-    id: m.id,
-    content: m.content,
+    ...m,
     senderId: m.out ? currentUserId : m.senderId,
-    timestamp: m.timestamp,
-    isRead: m.isRead,
   }));
 
   const Sidebar = (
@@ -200,11 +212,18 @@ const Index = () => {
       chatName={selected.name}
       chatAvatar={selected.avatarUrl}
       isOnline={selected.isOnline}
+      isGroup={selected.isGroup || selected.isChannel}
       messages={chatMessages}
       currentUserId={currentUserId}
       isTyping={peerTyping}
       onTyping={notifyTyping}
       onSendMessage={send}
+      onSendAttachment={sendAttachment}
+      onLoadMedia={loadMedia}
+      onRetry={retryFailed}
+      onLoadOlder={loadOlder}
+      loadingMore={loadingMore}
+      hasMore={hasMore}
       onBack={() => setSelectedId(null)}
       showBackButton={isMobile}
       loading={msgsLoading}

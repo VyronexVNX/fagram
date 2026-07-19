@@ -5,7 +5,7 @@ import { getClient } from "./client";
 
 export interface DialogItem {
   id: string;
-  peer: any; // Telegram InputPeer entity
+  peer: any;
   name: string;
   avatarUrl?: string;
   lastMessage: string;
@@ -17,13 +17,23 @@ export interface DialogItem {
   isChannel: boolean;
 }
 
+export type MediaKind = "photo" | "video" | "document" | "voice" | "sticker" | null;
+
 export interface ChatMessage {
   id: string;
   content: string;
   senderId: string;
+  senderName?: string;
   timestamp: Date;
   isRead: boolean;
   out: boolean;
+  mediaKind?: MediaKind;
+  mediaUrl?: string;          // resolved blob URL once downloaded
+  mediaMime?: string;
+  mediaFileName?: string;
+  mediaSize?: number;
+  pending?: boolean;          // optimistic, not yet ack'd by Telegram
+  failed?: boolean;           // send failed after retries
 }
 
 function messagePreview(m: any): string {
@@ -39,6 +49,34 @@ function messagePreview(m: any): string {
   }
   if (m.action) return `[${m.action.className || "Service message"}]`;
   return "";
+}
+
+function detectMediaKind(m: any): { kind: MediaKind; mime?: string; fileName?: string; size?: number } {
+  if (!m?.media) return { kind: null };
+  const media = m.media;
+  if (media.className?.includes("Photo")) return { kind: "photo", mime: "image/jpeg" };
+  if (media.className?.includes("Document")) {
+    const doc = media.document;
+    const mime: string = doc?.mimeType || "";
+    const nameAttr = doc?.attributes?.find((a: any) => a.className === "DocumentAttributeFilename");
+    const fileName = nameAttr?.fileName;
+    const size = Number(doc?.size ?? 0);
+    if (mime.startsWith("image/")) return { kind: "photo", mime, fileName, size };
+    if (mime.startsWith("video/")) return { kind: "video", mime, fileName, size };
+    if (mime.startsWith("audio/") || doc?.attributes?.some((a: any) => a.className === "DocumentAttributeAudio"))
+      return { kind: "voice", mime, fileName, size };
+    if (doc?.attributes?.some((a: any) => a.className === "DocumentAttributeSticker"))
+      return { kind: "sticker", mime, fileName, size };
+    return { kind: "document", mime, fileName, size };
+  }
+  return { kind: null };
+}
+
+function senderNameOf(m: any): string | undefined {
+  const s = m?.sender;
+  if (!s) return undefined;
+  if (s.firstName || s.lastName) return `${s.firstName || ""} ${s.lastName || ""}`.trim();
+  return s.title || s.username || undefined;
 }
 
 const avatarCache = new Map<string, string>();
@@ -64,7 +102,7 @@ async function getAvatar(entity: any): Promise<string | undefined> {
 
 export async function listDialogs(): Promise<DialogItem[]> {
   const client = await getClient();
-  const dialogs = await client.getDialogs({ limit: 60 });
+  const dialogs = await client.getDialogs({ limit: 80 });
   const items: DialogItem[] = [];
   for (const d of dialogs) {
     const entity: any = d.entity;
@@ -88,8 +126,7 @@ export async function listDialogs(): Promise<DialogItem[]> {
       lastMessage: messagePreview(d.message),
       lastMessageDate: d.message?.date ? new Date(d.message.date * 1000) : null,
       unreadCount: d.unreadCount || 0,
-      isOnline:
-        isUser && entity.status?.className === "UserStatusOnline",
+      isOnline: isUser && entity.status?.className === "UserStatusOnline",
       isUser,
       isGroup,
       isChannel,
@@ -98,23 +135,66 @@ export async function listDialogs(): Promise<DialogItem[]> {
   return items;
 }
 
-export async function getHistory(peer: any, limit = 50): Promise<ChatMessage[]> {
+function mapMessage(m: any): ChatMessage {
+  const { kind, mime, fileName, size } = detectMediaKind(m);
+  return {
+    id: String(m.id),
+    content: m.message || (kind ? "" : messagePreview(m)),
+    senderId: String(m.senderId ?? m.fromId?.userId ?? m.peerId?.userId ?? "me"),
+    senderName: senderNameOf(m),
+    timestamp: new Date((m.date || 0) * 1000),
+    isRead: !m.unread,
+    out: !!m.out,
+    mediaKind: kind,
+    mediaMime: mime,
+    mediaFileName: fileName,
+    mediaSize: size,
+  };
+}
+
+/**
+ * Paginated history fetch. Pass `offsetId = firstLoadedMessageId` to load
+ * older messages above the current window (used for infinite scroll).
+ */
+export async function getHistory(
+  peer: any,
+  opts: { limit?: number; offsetId?: number } = {}
+): Promise<ChatMessage[]> {
+  const { limit = 30, offsetId = 0 } = opts;
   const client = await getClient();
-  const messages = await client.getMessages(peer, { limit });
+  const messages = await client.getMessages(peer, { limit, offsetId });
   return messages
     .filter((m: any) => m && (m.message || m.media || m.action))
-    .map((m: any) => ({
-      id: String(m.id),
-      content: messagePreview(m),
-      senderId: String(m.senderId ?? m.fromId?.userId ?? m.peerId?.userId ?? "me"),
-      timestamp: new Date((m.date || 0) * 1000),
-      isRead: !m.unread,
-      out: !!m.out,
-    }))
+    .map(mapMessage)
     .reverse();
 }
 
-export async function sendText(peer: any, text: string) {
+/** Download the full media blob for a message. Returns an object URL. */
+const mediaBlobCache = new Map<string, string>();
+export async function downloadMessageMedia(
+  peer: any,
+  messageId: number | string
+): Promise<string | undefined> {
+  const cacheKey = `${peer?.id}:${messageId}`;
+  const cached = mediaBlobCache.get(cacheKey);
+  if (cached) return cached;
+  try {
+    const client = await getClient();
+    const [msg] = await client.getMessages(peer, { ids: Number(messageId) });
+    if (!msg?.media) return;
+    const buf: any = await client.downloadMedia(msg, {});
+    if (!buf || buf.length === 0) return;
+    const { mime } = detectMediaKind(msg);
+    const blob = new Blob([buf as ArrayBuffer], { type: mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    mediaBlobCache.set(cacheKey, url);
+    return url;
+  } catch (e) {
+    console.warn("downloadMessageMedia failed:", e);
+  }
+}
+
+export async function sendText(peer: any, text: string): Promise<ChatMessage> {
   const client = await getClient();
   const res: any = await client.sendMessage(peer, { message: text });
   return {
@@ -124,7 +204,43 @@ export async function sendText(peer: any, text: string) {
     timestamp: new Date((res.date || Math.floor(Date.now() / 1000)) * 1000),
     isRead: false,
     out: true,
-  } as ChatMessage;
+  };
+}
+
+export async function sendMedia(
+  peer: any,
+  file: File,
+  caption?: string
+): Promise<ChatMessage> {
+  const client = await getClient();
+  // GramJS accepts a File/Blob directly as `file`.
+  const res: any = await client.sendFile(peer, {
+    file,
+    caption: caption || "",
+    forceDocument: !file.type.startsWith("image/"),
+  });
+  const kind: MediaKind = file.type.startsWith("image/")
+    ? "photo"
+    : file.type.startsWith("video/")
+    ? "video"
+    : "document";
+  // Pre-seed a local blob URL so we don't need to re-download our own upload.
+  const localUrl = URL.createObjectURL(file);
+  const cacheKey = `${peer?.id}:${res.id}`;
+  mediaBlobCache.set(cacheKey, localUrl);
+  return {
+    id: String(res.id),
+    content: caption || "",
+    senderId: "me",
+    timestamp: new Date((res.date || Math.floor(Date.now() / 1000)) * 1000),
+    isRead: false,
+    out: true,
+    mediaKind: kind,
+    mediaUrl: localUrl,
+    mediaMime: file.type,
+    mediaFileName: file.name,
+    mediaSize: file.size,
+  };
 }
 
 export async function subscribeNewMessages(
@@ -136,7 +252,6 @@ export async function subscribeNewMessages(
   return () => client.removeEventHandler(handler, new NewMessage({}));
 }
 
-/** Subscribe to ALL raw Telegram updates (typing, read receipts, presence, …). */
 export async function subscribeRawUpdates(
   cb: (update: any) => void
 ): Promise<() => void> {
@@ -152,8 +267,6 @@ export async function subscribeRawUpdates(
   return () => (client as any).removeEventHandler(handler);
 }
 
-/** Tell the peer we are typing (or cancel). Safe to call frequently — Telegram
- *  throttles server-side and the call is fire-and-forget. */
 export async function sendTypingAction(peer: any, typing = true): Promise<void> {
   try {
     const client = await getClient();
@@ -166,22 +279,28 @@ export async function sendTypingAction(peer: any, typing = true): Promise<void> 
       })
     );
   } catch {
-    /* ignore — non-critical */
+    /* ignore */
   }
 }
 
-/** Mark all messages in a peer as read up to `maxId` (0 = latest). */
 export async function markRead(peer: any, maxId = 0): Promise<void> {
   try {
     const client = await getClient();
     if (peer?.className === "Channel") {
-      await client.invoke(
-        new Api.channels.ReadHistory({ channel: peer, maxId })
-      );
+      await client.invoke(new Api.channels.ReadHistory({ channel: peer, maxId }));
     } else {
       await client.invoke(new Api.messages.ReadHistory({ peer, maxId }));
     }
   } catch {
     /* ignore */
   }
+}
+
+/** Best-effort sender-name resolver used by NewMessage events. */
+export function senderNameFromEvent(evt: any): string | undefined {
+  return senderNameOf(evt?.message);
+}
+
+export function mediaKindFromMessage(m: any): MediaKind {
+  return detectMediaKind(m).kind;
 }
