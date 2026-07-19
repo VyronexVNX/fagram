@@ -43,7 +43,7 @@ const Index = () => {
     [dialogs, selectedId]
   );
 
-  const { messages, send, loading: msgsLoading } = useChatMessages(selected?.peer ?? null);
+  const { messages, send, loading: msgsLoading, peerTyping, notifyTyping } = useChatMessages(selected?.peer ?? null);
 
   if (status === "loading") {
     return (
