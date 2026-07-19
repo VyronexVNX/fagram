@@ -106,11 +106,8 @@ const Index = () => {
   const currentUserId = String(me?.id ?? "");
 
   const chatMessages = messages.map((m) => ({
-    id: m.id,
-    content: m.content,
+    ...m,
     senderId: m.out ? currentUserId : m.senderId,
-    timestamp: m.timestamp,
-    isRead: m.isRead,
   }));
 
   const Sidebar = (
