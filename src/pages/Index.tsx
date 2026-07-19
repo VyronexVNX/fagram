@@ -43,7 +43,7 @@ const Index = () => {
     [dialogs, selectedId]
   );
 
-  const { messages, send, loading: msgsLoading } = useChatMessages(selected?.peer ?? null);
+  const { messages, send, loading: msgsLoading, peerTyping, notifyTyping } = useChatMessages(selected?.peer ?? null);
 
   if (status === "loading") {
     return (
@@ -202,6 +202,8 @@ const Index = () => {
       isOnline={selected.isOnline}
       messages={chatMessages}
       currentUserId={currentUserId}
+      isTyping={peerTyping}
+      onTyping={notifyTyping}
       onSendMessage={send}
       onBack={() => setSelectedId(null)}
       showBackButton={isMobile}

@@ -135,3 +135,53 @@ export async function subscribeNewMessages(
   client.addEventHandler(handler, new NewMessage({}));
   return () => client.removeEventHandler(handler, new NewMessage({}));
 }
+
+/** Subscribe to ALL raw Telegram updates (typing, read receipts, presence, …). */
+export async function subscribeRawUpdates(
+  cb: (update: any) => void
+): Promise<() => void> {
+  const client = await getClient();
+  const handler = (update: any) => {
+    try {
+      cb(update);
+    } catch (e) {
+      console.warn("raw update handler failed:", e);
+    }
+  };
+  (client as any).addEventHandler(handler);
+  return () => (client as any).removeEventHandler(handler);
+}
+
+/** Tell the peer we are typing (or cancel). Safe to call frequently — Telegram
+ *  throttles server-side and the call is fire-and-forget. */
+export async function sendTypingAction(peer: any, typing = true): Promise<void> {
+  try {
+    const client = await getClient();
+    await client.invoke(
+      new Api.messages.SetTyping({
+        peer,
+        action: typing
+          ? new Api.SendMessageTypingAction()
+          : new Api.SendMessageCancelAction(),
+      })
+    );
+  } catch {
+    /* ignore — non-critical */
+  }
+}
+
+/** Mark all messages in a peer as read up to `maxId` (0 = latest). */
+export async function markRead(peer: any, maxId = 0): Promise<void> {
+  try {
+    const client = await getClient();
+    if (peer?.className === "Channel") {
+      await client.invoke(
+        new Api.channels.ReadHistory({ channel: peer, maxId })
+      );
+    } else {
+      await client.invoke(new Api.messages.ReadHistory({ peer, maxId }));
+    }
+  } catch {
+    /* ignore */
+  }
+}
