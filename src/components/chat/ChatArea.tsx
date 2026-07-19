@@ -21,6 +21,7 @@ interface ChatAreaProps {
   messages: Message[];
   currentUserId: string;
   isTyping?: boolean;
+  onTyping?: () => void;
   onSendMessage: (content: string) => void;
   onBack?: () => void;
   showBackButton?: boolean;
