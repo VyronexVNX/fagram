@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { getClient, getSavedSession, clearSession, resetClient } from "@/lib/telegram/client";
+import {
+  getClient,
+  getSavedSession,
+  clearSession,
+  onConnectionState,
+  type ConnectionState,
+} from "@/lib/telegram/client";
 import { logout as tgLogout } from "@/lib/telegram/auth";
 
 export type TgStatus = "loading" | "signed_out" | "signed_in" | "error";
@@ -8,12 +14,12 @@ export function useTelegram() {
   const [status, setStatus] = useState<TgStatus>("loading");
   const [me, setMe] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [connection, setConnection] = useState<ConnectionState>("connecting");
 
   const refresh = useCallback(async () => {
     setError(null);
     try {
       if (!getSavedSession()) {
-        // Still connect (unauthenticated) so we can call sendCode later
         await getClient();
         setStatus("signed_out");
         return;
@@ -37,6 +43,8 @@ export function useTelegram() {
 
   useEffect(() => {
     refresh();
+    const unsub = onConnectionState(setConnection);
+    return () => unsub();
   }, [refresh]);
 
   const signOut = useCallback(async () => {
@@ -46,5 +54,5 @@ export function useTelegram() {
     await refresh();
   }, [refresh]);
 
-  return { status, me, error, refresh, signOut };
+  return { status, me, error, connection, refresh, signOut };
 }
