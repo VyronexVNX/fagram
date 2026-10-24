@@ -12,17 +12,24 @@ serve(async (req) => {
     const { action } = await req.json();
 
     if (action === "getConfig") {
-      const apiId = Deno.env.get("TELEGRAM_API_ID");
-      const apiHash = Deno.env.get("TELEGRAM_API_HASH");
-      if (!apiId || !apiHash) {
+      const apiIdRaw = Deno.env.get("TELEGRAM_API_ID");
+      const apiHash = Deno.env.get("TELEGRAM_API_HASH")?.trim();
+      const apiId = apiIdRaw ? Number(apiIdRaw) : NaN;
+      if (!Number.isSafeInteger(apiId) || apiId <= 0 || !apiHash) {
         return new Response(
-          JSON.stringify({ success: false, error: "Telegram API credentials not configured" }),
+          JSON.stringify({ success: false, error: "Telegram API credentials are not configured correctly" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       return new Response(
-        JSON.stringify({ success: true, apiId: Number(apiId), apiHash }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ success: true, apiId, apiHash }),
+        {
+          headers: {
+            ...corsHeaders,
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+          },
+        }
       );
     }
 

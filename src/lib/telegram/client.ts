@@ -47,7 +47,12 @@ async function fetchConfig(): Promise<{ apiId: number; apiHash: string }> {
   if (error || !data?.success) {
     throw new Error(data?.error || error?.message || "Failed to load Telegram config");
   }
-  cachedConfig = { apiId: data.apiId, apiHash: data.apiHash };
+  const apiId = Number(data.apiId);
+  const apiHash = typeof data.apiHash === "string" ? data.apiHash.trim() : "";
+  if (!Number.isSafeInteger(apiId) || apiId <= 0 || !apiHash) {
+    throw new Error("Telegram API credentials are invalid");
+  }
+  cachedConfig = { apiId, apiHash };
   return cachedConfig;
 }
 
@@ -64,9 +69,10 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-let reconnectTimer: any = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempt = 0;
 let watchdogInstalled = false;
+let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 
 function scheduleReconnect() {
   if (reconnectTimer) return;
@@ -95,7 +101,7 @@ function installWatchdog(client: TelegramClient) {
 
   // Poll the connected flag; GramJS handles auto-reconnect internally but
   // sometimes bails after connectionRetries — this ensures we always retry.
-  setInterval(() => {
+  watchdogTimer = setInterval(() => {
     if (!client.connected) {
       scheduleReconnect();
     } else if (connectionState !== "connected") {
@@ -214,6 +220,11 @@ export async function resetClient() {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+  if (watchdogTimer) {
+    clearInterval(watchdogTimer);
+    watchdogTimer = null;
+  }
+  watchdogInstalled = false;
   reconnectAttempt = 0;
   if (clientPromise) {
     try {
