@@ -1,5 +1,5 @@
-import { Api } from "telegram";
-import { computeCheck } from "telegram/Password";
+const Api: any = undefined;
+const computeCheck: any = undefined;
 import { getClient, saveSession, clearSession, resetClient } from "./client";
 
 export async function sendCode(phone: string): Promise<{ phoneCodeHash: string }> {

@@ -1,6 +1,6 @@
-import { Api } from "telegram";
-import type { NewMessageEvent } from "telegram/events";
-import { NewMessage } from "telegram/events";
+type NewMessageEvent = any;
+const Api: any = undefined;
+const NewMessage: any = undefined;
 import { getClient } from "./client";
 
 export interface DialogItem {

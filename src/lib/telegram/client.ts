@@ -1,6 +1,6 @@
-import { TelegramClient, Api } from "telegram";
-import { StringSession } from "telegram/sessions";
 import { supabase } from "@/integrations/supabase/client";
+
+type TelegramClient = any;
 
 const SESSION_KEY = "fagram_tg_session";
 
@@ -124,6 +124,10 @@ export async function getClient(): Promise<TelegramClient> {
   if (clientPromise) return clientPromise;
   setConnectionState("connecting");
   clientPromise = (async () => {
+    const [{ TelegramClient }, { StringSession }] = await Promise.all([
+      import("telegram"),
+      import("telegram/sessions"),
+    ]);
     const { apiId, apiHash } = await fetchConfig();
     const session = new StringSession(getSavedSession());
     const client = new TelegramClient(session, apiId, apiHash, {
