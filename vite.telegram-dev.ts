@@ -41,7 +41,7 @@ export function telegramDevApi(): Plugin {
         } catch (error) {
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ error: error instanceof Error ? String(error.stack).slice(0,1500) : "Server error" }));
+          res.end(JSON.stringify({ error: error instanceof Error ? error.message : "Server error" }));
         }
       });
       server.httpServer?.on("upgrade", async (req, socket, head) => {
