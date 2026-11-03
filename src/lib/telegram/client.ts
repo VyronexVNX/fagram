@@ -7,7 +7,7 @@ export type ConnectionState =
 
 export class TelegramBackendUnavailableError extends Error {
   constructor() {
-    super("Telegram sign-in is available on a Vercel deployment; this preview does not run the server functions.");
+    super("Telegram sign-in isn't available in this preview yet. Open the live Fagram app to sign in with your phone number.");
     this.name = "TelegramBackendUnavailableError";
   }
 }
