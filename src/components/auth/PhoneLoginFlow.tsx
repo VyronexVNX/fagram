@@ -4,7 +4,6 @@ import { Phone, KeyRound, Shield, Loader2, ArrowRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { FagramLogo } from "@/components/FagramLogo";
 import { sendCode, signInWithCode, checkPassword } from "@/lib/telegram/auth";
 
 type Step = "phone" | "code" | "password";

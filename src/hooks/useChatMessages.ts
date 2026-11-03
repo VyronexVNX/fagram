@@ -4,6 +4,10 @@ import {
   getHistory,
   sendText,
   sendMedia,
+  sendVoiceNote as sendTelegramVoiceNote,
+  editMessageText,
+  deleteMessagesFor,
+  sendReaction,
   downloadMessageMedia,
   subscribeNewMessages,
   subscribeRawUpdates,
@@ -16,17 +20,16 @@ import {
 
 const PAGE_SIZE = 30;
 
-function peerIdOf(peer: any): string {
-  return String(peer?.id ?? "");
+function peerKeyOf(peer: any): string {
+  return peer?.type && peer?.id != null ? `${peer.type}:${peer.id}` : "";
 }
 
-function updatePeerId(update: any): string {
-  if (update?.userId != null) return String(update.userId);
-  if (update?.chatId != null) return String(update.chatId);
-  if (update?.channelId != null) return String(update.channelId);
-  if (update?.peer?.id != null) return String(update.peer.id);
-  const peer = update?.peer;
-  if (peer) return String(peer.userId ?? peer.chatId ?? peer.channelId ?? "");
+function updatePeerKey(update: any): string {
+  const peerKey = peerKeyOf(update?.peer);
+  if (peerKey) return peerKey;
+  if (update?.userId != null) return `user:${update.userId}`;
+  if (update?.chatId != null) return `group:${update.chatId}`;
+  if (update?.channelId != null) return `channel:${update.channelId}`;
   return "";
 }
 
@@ -66,7 +69,7 @@ export function useChatMessages(peer: any | null) {
       .catch((error) => console.error("getHistory failed:", error))
       .finally(() => !cancelled && setLoading(false));
 
-    const targetId = peerIdOf(peer);
+    const targetKey = peerKeyOf(peer);
     let unsubscribeMessages: (() => void) | null = null;
     let unsubscribeUpdates: (() => void) | null = null;
 
@@ -80,8 +83,7 @@ export function useChatMessages(peer: any | null) {
 
       const message = event?.message as ChatMessage | undefined;
       if (!message) return;
-      const eventPeerId = String(message.peerId ?? "");
-      if (eventPeerId !== targetId) return;
+      if (peerKeyOf(message.peer) !== targetKey) return;
 
       const mediaKind = message.mediaKind as MediaKind;
       setMessages((previous) => {
@@ -110,8 +112,19 @@ export function useChatMessages(peer: any | null) {
 
     void subscribeRawUpdates((update) => {
       const className = update?.className || "";
-      const updateId = updatePeerId(update);
-      if (!updateId || updateId !== targetId) return;
+      const updateKey = updatePeerKey(update);
+      if (!updateKey || updateKey !== targetKey) return;
+
+      if (className === "UpdateMessageReactions") {
+        const messageId = String(update.messageId || "");
+        if (!messageId) return;
+        setMessages((previous) => previous.map((message) =>
+          message.id === messageId
+            ? { ...message, reactions: Array.isArray(update.reactions) ? update.reactions : [] }
+            : message
+        ));
+        return;
+      }
 
       if (
         className === "UpdateUserTyping" ||
@@ -173,7 +186,7 @@ export function useChatMessages(peer: any | null) {
     }
   }, [peer, loadingMore, hasMore, messages]);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, replyToId?: string) => {
     if (!peer || !text.trim()) return;
     const temporaryId = `tmp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const optimistic: ChatMessage = {
@@ -184,13 +197,14 @@ export function useChatMessages(peer: any | null) {
       isRead: false,
       out: true,
       pending: true,
+      replyToId,
     };
     setMessages((previous) => [...previous, optimistic]);
     void sendTypingAction(peer, false);
     lastTypingSent.current = 0;
 
     try {
-      const sent = await sendText(peer, text);
+      const sent = await sendText(peer, text, replyToId);
       setMessages((previous) => {
         const withoutTemporary = previous.filter((message) => message.id !== temporaryId);
         if (withoutTemporary.some((message) => message.id === sent.id)) return withoutTemporary;
@@ -204,7 +218,7 @@ export function useChatMessages(peer: any | null) {
     }
   }, [peer]);
 
-  const sendAttachment = useCallback(async (file: File, caption?: string) => {
+  const sendAttachment = useCallback(async (file: File, caption?: string, replyToId?: string) => {
     if (!peer) return;
     const temporaryId = `tmp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const kind: MediaKind = file.type.startsWith("image/")
@@ -226,11 +240,12 @@ export function useChatMessages(peer: any | null) {
       mediaMime: file.type,
       mediaFileName: file.name,
       mediaSize: file.size,
+      replyToId,
     };
     setMessages((previous) => [...previous, optimistic]);
 
     try {
-      const sent = await sendMedia(peer, file, caption);
+      const sent = await sendMedia(peer, file, caption, replyToId);
       setMessages((previous) => {
         const withoutTemporary = previous.filter((message) => message.id !== temporaryId);
         if (withoutTemporary.some((message) => message.id === sent.id)) return withoutTemporary;
@@ -244,6 +259,89 @@ export function useChatMessages(peer: any | null) {
     }
   }, [peer]);
 
+  const sendVoice = useCallback(async (file: File, duration: number, replyToId?: string) => {
+    if (!peer) return;
+    try {
+      const sent = await sendTelegramVoiceNote(peer, file, duration, replyToId);
+      setMessages((previous) => previous.some((message) => message.id === sent.id)
+        ? previous
+        : [...previous, sent]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send voice note.");
+    }
+  }, [peer]);
+
+  const edit = useCallback(async (messageId: string, text: string) => {
+    if (!peer) return false;
+    try {
+      const updated = await editMessageText(peer, messageId, text);
+      setMessages((previous) => previous.map((message) => message.id === messageId
+        ? {
+            ...message,
+            ...updated,
+            id: message.id,
+            senderId: message.senderId,
+            senderName: updated.senderName || message.senderName,
+            isRead: message.isRead,
+            out: message.out,
+            reactions: updated.reactions ?? message.reactions,
+          }
+        : message
+      ));
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to edit message.");
+      return false;
+    }
+  }, [peer]);
+
+  const remove = useCallback(async (messageId: string) => {
+    if (!peer) return;
+    try {
+      await deleteMessagesFor(peer, [messageId]);
+      setMessages((previous) => previous.filter((message) => message.id !== messageId));
+      toast.success("Message deleted.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete message.");
+    }
+  }, [peer]);
+
+  const react = useCallback(async (messageId: string, emoji: string) => {
+    if (!peer) return;
+    const message = messages.find((item) => item.id === messageId);
+    if (!message) return;
+    const currentReaction = message.reactions?.find((reaction) => reaction.chosen);
+    const nextEmoji = currentReaction?.emoji === emoji ? null : emoji;
+
+    try {
+      await sendReaction(peer, messageId, nextEmoji);
+      setMessages((previous) => previous.map((item) => {
+        if (item.id !== messageId) return item;
+        const reactions = new Map((item.reactions || []).map((reaction) => [reaction.emoji, { ...reaction }]));
+        if (currentReaction) {
+          const previousReaction = reactions.get(currentReaction.emoji);
+          if (previousReaction) {
+            previousReaction.count -= 1;
+            previousReaction.chosen = false;
+            if (previousReaction.count <= 0) reactions.delete(currentReaction.emoji);
+          }
+        }
+        if (nextEmoji) {
+          const nextReaction = reactions.get(nextEmoji);
+          if (nextReaction) {
+            nextReaction.count += 1;
+            nextReaction.chosen = true;
+          } else {
+            reactions.set(nextEmoji, { emoji: nextEmoji, count: 1, chosen: true });
+          }
+        }
+        return { ...item, reactions: Array.from(reactions.values()) };
+      }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to add reaction.");
+    }
+  }, [messages, peer]);
+
   const retryFailed = useCallback(async (messageId: string) => {
     const message = messages.find((item) => item.id === messageId);
     if (!message || !message.failed) return;
@@ -255,7 +353,7 @@ export function useChatMessages(peer: any | null) {
       item.id === messageId ? { ...item, failed: false, pending: true } : item
     ));
     try {
-      const sent = await sendText(peer, message.content);
+      const sent = await sendText(peer, message.content, message.replyToId);
       setMessages((previous) => previous.map((item) => item.id === messageId ? sent : item));
     } catch {
       setMessages((previous) => previous.map((item) =>
@@ -288,6 +386,10 @@ export function useChatMessages(peer: any | null) {
     hasMore,
     send,
     sendAttachment,
+    sendVoice,
+    edit,
+    remove,
+    react,
     retryFailed,
     loadMedia,
     loadOlder,

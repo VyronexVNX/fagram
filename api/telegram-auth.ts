@@ -1,5 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Api } from "telegram";
+import {
+  checkTelegramAuthRateLimit,
+  type TelegramAuthRateLimitAction,
+} from "../server/telegram-rate-limit";
 import { computeCheck } from "telegram/Password";
 import {
   clearPendingLoginCookie,
@@ -21,26 +25,23 @@ import {
 
 type ApiRequest = IncomingMessage & { method?: string; body?: unknown };
 
-type RateLimit = { count: number; resetAt: number };
-const sendCodeAttempts = new Map<string, RateLimit>();
-
-function clientIp(req: IncomingMessage) {
-  const forwarded = req.headers["x-vercel-forwarded-for"] || req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim().slice(0, 64);
+async function enforceAuthRateLimit(
+  req: ApiRequest,
+  res: ServerResponse,
+  action: TelegramAuthRateLimitAction,
+  phone: string
+) {
+  try {
+    const retryAfter = await checkTelegramAuthRateLimit(req, action, phone);
+    if (retryAfter === null) return false;
+    res.setHeader("Retry-After", String(retryAfter));
+    const message = action === "sendCode"
+      ? "Too many code requests. Wait before trying again."
+      : "Too many login attempts. Wait before trying again.";
+    sendJson(res, 429, { error: message, retryAfter });
+  } catch {
+    sendJson(res, 503, { error: "Telegram sign-in is temporarily unavailable. Try again shortly." });
   }
-  return req.socket.remoteAddress || "unknown";
-}
-
-function allowCodeRequest(ip: string) {
-  const now = Date.now();
-  const current = sendCodeAttempts.get(ip);
-  if (!current || current.resetAt <= now) {
-    sendCodeAttempts.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    return true;
-  }
-  if (current.count >= 5) return false;
-  current.count += 1;
   return true;
 }
 
@@ -70,9 +71,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
       return sendJson(res, 400, { error: "Enter a valid international phone number." });
     }
-    if (!allowCodeRequest(clientIp(req))) {
-      return sendJson(res, 429, { error: "Too many code requests. Wait 15 minutes and try again." });
-    }
+    if (await enforceAuthRateLimit(req, res, "sendCode", phone)) return;
 
     let client: any;
     try {
@@ -105,6 +104,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     if (!/^\d{4,8}$/.test(code)) {
       return sendJson(res, 400, { error: "Enter the code Telegram sent you." });
     }
+    if (await enforceAuthRateLimit(req, res, "signInWithCode", pending.phone)) return;
 
     let client: any;
     try {
@@ -143,6 +143,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     if (!password || password.length > 256) {
       return sendJson(res, 400, { error: "Enter your Telegram two-step verification password." });
     }
+    if (await enforceAuthRateLimit(req, res, "checkPassword", pending.phone)) return;
 
     let client: any;
     try {

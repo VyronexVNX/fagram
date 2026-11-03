@@ -19,10 +19,9 @@ export function AuthPage({
           transition={{ duration: 0.5 }}
           className="text-center mb-6"
         >
-          <div className="inline-flex items-center justify-center mb-3">
+          <h1 className="mb-3 inline-flex items-center justify-center">
             <FagramLogo size="lg" showGlow />
-          </div>
-          <h1 className="font-display text-2xl font-bold gradient-text mb-1">Fagram</h1>
+          </h1>
           <p className="text-sm text-muted-foreground">
             Sign in with your Telegram account to see your chats.
           </p>

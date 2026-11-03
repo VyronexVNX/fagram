@@ -305,10 +305,24 @@ function senderName(message: any) {
   return sender.title || sender.username || undefined;
 }
 
+function serializeReactions(value: any) {
+  const results = value?.results;
+  if (!Array.isArray(results)) return undefined;
+  return results.map((reactionCount: any) => {
+    const reaction = reactionCount.reaction;
+    return {
+      emoji: reaction?.className === "ReactionEmoji"
+        ? reaction.emoticon
+        : `custom:${stringValue(reaction?.documentId) || ""}`,
+      count: Number(reactionCount.count || 0),
+      chosen: reactionCount.chosenOrder != null,
+    };
+  });
+}
+
 export function serializeMessage(message: any) {
   const media = mediaDetails(message);
   const peer = peerRefFromEntity(message?.peerId);
-  const reactions = message?.reactions?.results;
   return {
     id: stringValue(message?.id) || "",
     content: String(message?.message || ""),
@@ -326,18 +340,7 @@ export function serializeMessage(message: any) {
     mediaDuration: media.duration,
     edited: message?.editDate != null,
     replyToId: stringValue(message?.replyTo?.replyToMsgId),
-    reactions: Array.isArray(reactions)
-      ? reactions.map((reactionCount: any) => {
-          const reaction = reactionCount.reaction;
-          return {
-            emoji: reaction?.className === "ReactionEmoji"
-              ? reaction.emoticon
-              : `custom:${stringValue(reaction?.documentId) || ""}`,
-            count: Number(reactionCount.count || 0),
-            chosen: reactionCount.chosenOrder != null,
-          };
-        })
-      : undefined,
+    reactions: serializeReactions(message?.reactions),
   };
 }
 
@@ -369,7 +372,7 @@ export function serializeDialog(dialog: any) {
   const isGroup = className === "Chat" || (className === "Channel" && !entity.broadcast);
   const muteUntil = dialog?.dialog?.notifySettings?.muteUntil;
   return {
-    id: peer.id,
+    id: `${peer.type}:${peer.id}`,
     peer,
     name,
     lastMessage: messagePreview(dialog.message),
@@ -393,7 +396,8 @@ export function serializeUpdate(update: any) {
     peer: peerRefFromEntity(update?.peer),
     action: update?.action ? { className: update.action.className } : undefined,
     maxId: Number(update?.maxId || 0),
-    messageId: stringValue(update?.messageId),
+    messageId: stringValue(update?.messageId ?? update?.msgId),
+    reactions: serializeReactions(update?.reactions),
   };
 }
 

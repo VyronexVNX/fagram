@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Phone, Video, MoreVertical, Smile, Paperclip, Mic, Send, ArrowLeft, Loader2 } from "lucide-react";
+import { Phone, Video, MoreVertical, Paperclip, Mic, Send, ArrowLeft, Loader2, Square, X } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { MessageBubble } from "./MessageBubble";
@@ -21,6 +23,8 @@ interface Message {
   mediaSize?: number;
   pending?: boolean;
   failed?: boolean;
+  replyToId?: string;
+  reactions?: Array<{ emoji: string; count: number; chosen: boolean }>;
 }
 
 interface ChatAreaProps {
@@ -32,8 +36,12 @@ interface ChatAreaProps {
   currentUserId: string;
   isTyping?: boolean;
   onTyping?: () => void;
-  onSendMessage: (content: string) => void;
-  onSendAttachment?: (file: File, caption?: string) => void;
+  onSendMessage: (content: string, replyToId?: string) => void;
+  onSendAttachment?: (file: File, caption?: string, replyToId?: string) => void;
+  onSendVoice?: (file: File, duration: number, replyToId?: string) => void;
+  onEditMessage?: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
+  onDeleteMessage?: (messageId: string) => void;
+  onReact?: (messageId: string, emoji: string) => void;
   onLoadMedia?: (id: string) => void;
   onRetry?: (id: string) => void;
   onLoadOlder?: () => void;
@@ -44,7 +52,22 @@ interface ChatAreaProps {
   loading?: boolean;
 }
 
-export function ChatArea({
+function formatElapsed(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function messagePreview(message: Message) {
+  if (message.content) return message.content;
+  if (message.mediaFileName) return message.mediaFileName;
+  if (message.mediaKind === "photo") return "Photo";
+  if (message.mediaKind === "video") return "Video";
+  if (message.mediaKind === "voice") return "Voice message";
+  if (message.mediaKind === "sticker") return "Sticker";
+  if (message.mediaKind === "gif") return "GIF";
+  return "Message";
+}
+
+export function ChatArea({រឬმუნ
   chatName,
   chatAvatar,
   isOnline,
@@ -55,6 +78,10 @@ export function ChatArea({
   onTyping,
   onSendMessage,
   onSendAttachment,
+  onSendVoice,
+  onEditMessage,
+  onDeleteMessage,
+  onReact,
   onLoadMedia,
   onRetry,
   onLoadOlder,
@@ -65,12 +92,42 @@ export function ChatArea({
   loading = false,
 }: ChatAreaProps) {
   const [newMessage, setNewMessage] = useState("");
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isRequestingMicrophone, setIsRequestingMicrophone] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prevScrollHeightRef = useRef<number | null>(null);
   const prevFirstIdRef = useRef<string | null>(null);
   const lastKnownIdRef = useRef<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingStartedAtRef = useRef(0);
+  const shouldSendRecordingRef = useRef(false);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      shouldSendRecordingRef.current = false;
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const interval = window.setInterval(() => {
+      setRecordingSeconds(Math.floor((Date.now() - recordingStartedAtRef.current) / 1000));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isRecording]);
 
   // Auto-scroll to bottom when a NEW message arrives at the end,
   // but preserve position when older messages are prepended.
@@ -106,26 +163,143 @@ export function ChatArea({
     }
   };
 
-  const handleSend = () => {
-    if (!newMessage.trim()) return;
-    onSendMessage(newMessage);
+  const clearComposer = () => {
     setNewMessage("");
+    setReplyTo(null);
+    setEditingMessage(null);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleSend = async () => {
+    const content = newMessage.trim();
+    if (!content || isRecording) return;
+
+    if (editingMessage) {
+      if (!onEditMessage) return;
+      const saved = await onEditMessage(editingMessage.id, content);
+      if (saved === false) return;
+    } else {
+      onSendMessage(content, replyTo?.id);
+    }
+
+    clearComposer();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape" && (replyTo || editingMessage)) {
+      e.preventDefault();
+      clearComposer();
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
+  };
+
+  const handleReply = (message: Message) => {
+    setEditingMessage(null);
+    setReplyTo(message);
+  };
+
+  const handleEdit = (message: Message) => {
+    setReplyTo(null);
+    setEditingMessage(message);
+    setNewMessage(message.content);
   };
 
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && onSendAttachment) {
-      onSendAttachment(file, newMessage.trim() || undefined);
-      setNewMessage("");
+    if (file && onSendAttachment && !editingMessage) {
+      onSendAttachment(file, newMessage.trim() || undefined, replyTo?.id);
+      clearComposer();
     }
     e.target.value = "";
+  };
+
+  const startVoiceRecording = async () => {
+    const sendVoice = onSendVoice;
+    if (!sendVoice || isRecording || isRequestingMicrophone) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast.error("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    setIsRequestingMicrophone(true);
+    let stream: MediaStream | null = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const mimeType = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4"].find((type) =>
+        MediaRecorder.isTypeSupported(type)
+      );
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      streamRef.current = stream;
+      recorderRef.current = recorder;
+      recordingChunksRef.current = [];
+      recordingStartedAtRef.current = Date.now();
+      shouldSendRecordingRef.current = true;
+      setRecordingSeconds(0);
+
+      recorder.addEventListener("dataavailable", (event) => {
+        if (event.data.size > 0) recordingChunksRef.current.push(event.data);
+      });
+      recorder.addEventListener("stop", () => {
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const duration = Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000));
+        const shouldSend = shouldSendRecordingRef.current;
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        shouldSendRecordingRef.current = false;
+
+        if (mountedRef.current) {
+          setIsRecording(false);
+          setIsRequestingMicrophone(false);
+          setRecordingSeconds(0);
+        }
+
+        if (shouldSend && blob.size > 0) {
+          const subtype = blob.type.split("/")[1]?.split(";")[0] || "webm";
+          const extension = subtype === "ogg" ? "ogg" : subtype === "mp4" ? "m4a" : "webm";
+          const file = new File([blob], `voice-note.${extension}`, { type: blob.type || "audio/webm" });
+          if (mountedRef.current) setReplyTo(null);
+          sendVoice(file, duration, replyTo?.id);
+        }
+      }, { once: true });
+
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      stream?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      recorderRef.current = null;
+      if (mountedRef.current) toast.error("Unable to access the microphone. Check your browser permissions and try again.");
+    } finally {
+      if (mountedRef.current) setIsRequestingMicrophone(false);
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    const recorder = recorderRef.current;
+    if (recorder?.state === "recording") recorder.stop();
+  };
+
+  const cancelVoiceRecording = () => {
+    shouldSendRecordingRef.current = false;
+    const recorder = recorderRef.current;
+    if (recorder?.state === "recording") {
+      recorder.stop();
+    } else {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setIsRecording(false);
+      setRecordingSeconds(0);
+    }
   };
 
   return (
@@ -178,7 +352,7 @@ export function ChatArea({
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-hide">
+      <div ref={scrollRef} onScroll={handleScroll} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 scrollbar-hide">
         {loadingMore && (
           <div className="flex justify-center py-2">
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -204,6 +378,10 @@ export function ChatArea({
               showSenderName={!!isGroup}
               onLoadMedia={onLoadMedia}
               onRetry={onRetry}
+              onReply={handleReply}
+              onEdit={onEditMessage ? handleEdit : undefined}
+              onDelete={onDeleteMessage}
+              onReact={onReact}
             />
           ))}
         </AnimatePresence>
@@ -213,7 +391,48 @@ export function ChatArea({
       </div>
 
       {/* Input */}
-      <div className="p-3 border-t border-border glass-panel">
+      <div className="border-t border-border p-3 glass-panel">
+        {(replyTo || editingMessage) && (
+          <div className="mb-2 flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
+            <div className="min-w-0 flex-1 border-l-2 border-primary pl-2">
+              <p className="truncate text-xs font-semibold text-primary">
+                {editingMessage
+                  ? "Editing message"
+                  : `Replying to ${replyTo?.senderId === currentUserId ? "You" : replyTo?.senderName || chatName}`}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {messagePreview(editingMessage || replyTo!)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearComposer}
+              className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label={editingMessage ? "Cancel editing" : "Cancel reply"}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        {isRecording && (
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2">
+            <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-foreground">
+              <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-destructive" />
+              Recording voice note
+              <span className="font-mono text-muted-foreground">{formatElapsed(recordingSeconds)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={cancelVoiceRecording}
+              className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="Discard voice note"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <input
             ref={fileInputRef}
@@ -223,48 +442,68 @@ export function ChatArea({
             accept="image/*,video/*,application/pdf,.doc,.docx,.zip,.txt"
           />
           <motion.button
+            type="button"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => fileInputRef.current?.click()}
-            className="p-1.5 rounded-full hover:bg-muted transition-colors"
+            disabled={isRecording || !!editingMessage || !onSendAttachment}
+            className="rounded-full p-1.5 transition-colors hover:bg-muted disabled:opacity-50"
             title="Attach a file"
+            aria-label="Attach a file"
           >
             <Paperclip className="h-4 w-4 text-muted-foreground" />
           </motion.button>
-          <div className="flex-1 relative">
+          <div className="flex-1">
             <Input
-              placeholder="Type a message..."
+              placeholder={isRecording ? "Recording voice note…" : editingMessage ? "Edit message..." : replyTo ? "Write a reply..." : "Type a message..."}
               value={newMessage}
               onChange={(e) => {
                 setNewMessage(e.target.value);
                 if (e.target.value.trim()) onTyping?.();
               }}
-              onKeyPress={handleKeyPress}
-              className="pr-9 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full h-9 text-sm"
+              onKeyDown={handleKeyDown}
+              disabled={isRecording}
+              className="bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full h-9 text-sm"
+              aria-label={editingMessage ? "Edit message" : "Message"}
             />
-            <button className="absolute right-3 top-1/2 -translate-y-1/2">
-              <Smile className="h-4 w-4 text-muted-foreground hover:text-primary transition-colors" />
-            </button>
           </div>
           <motion.button
+            type="button"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            onClick={handleSend}
-            disabled={!newMessage.trim()}
-            className={`p-2.5 rounded-full transition-all duration-200 ${
-              newMessage.trim()
+            onClick={() => {
+              if (isRecording) stopVoiceRecording();
+              else if (newMessage.trim()) void handleSend();
+              else void startVoiceRecording();
+            }}
+            disabled={isRequestingMicrophone || (!newMessage.trim() && !isRecording && !onSendVoice)}
+            className={cn(
+              "rounded-full p-2.5 transition-all duration-200 disabled:opacity-50",
+              isRecording
+                ? "bg-destructive text-destructive-foreground"
+                : newMessage.trim()
                 ? "gradient-primary text-primary-foreground glow-primary"
                 : "bg-muted text-muted-foreground"
-            }`}
+            )}
+            aria-label={isRecording ? "Send voice note" : newMessage.trim() ? "Send message" : "Record voice note"}
+            title={isRecording ? "Send voice note" : newMessage.trim() ? "Send message" : "Record voice note"}
           >
             <AnimatePresence mode="wait">
-              {newMessage.trim() ? (
+              {isRequestingMicrophone ? (
+                <motion.div key="loading" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>
+                  <Loader2 className="size-4 animate-spin" />
+                </motion.div>
+              ) : isRecording ? (
+                <motion.div key="stop" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>
+                  <Square className="size-4" />
+                </motion.div>
+              ) : newMessage.trim() ? (
                 <motion.div key="send" initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0, rotate: 90 }}>
-                  <Send className="h-4 w-4" />
+                  <Send className="size-4" />
                 </motion.div>
               ) : (
                 <motion.div key="mic" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>
-                  <Mic className="h-4 w-4" />
+                  <Mic className="size-4" />
                 </motion.div>
               )}
             </AnimatePresence>

@@ -19,7 +19,7 @@ export function EmptyChat() {
         className="relative flex w-full max-w-2xl flex-col items-center text-center"
       >
         <div className="mb-6 rounded-[2rem] border border-primary/20 bg-card/70 p-5 shadow-2xl shadow-primary/10 backdrop-blur-xl">
-          <FagramLogo size="lg" showGlow />
+          <FagramLogo size="md" showGlow />
         </div>
         <div className="mb-8 flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary">
           <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-primary" /></span>

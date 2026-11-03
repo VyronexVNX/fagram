@@ -190,7 +190,10 @@ export async function runTelegramAction(client: any, action: string, payload: an
       if (!result) return null;
       const buffer = Buffer.isBuffer(result) ? result : Buffer.from(result as any);
       if (buffer.length > MAX_TRANSFER_BYTES) throw new Error("This file is too large to preview in the app.");
-      return { base64: buffer.toString("base64"), mimeType: message.media.document?.mimeType || "application/octet-stream" };
+      return {
+        base64: buffer.toString("base64"),
+        mimeType: message.media.document?.mimeType || (message.media.photo ? "image/jpeg" : "application/octet-stream"),
+      };
     }
 
     case "sendText": {
