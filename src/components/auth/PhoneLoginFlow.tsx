@@ -13,7 +13,6 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
   const [step, setStep] = useState<Step>("phone");
   const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState("");
-  const [phoneCodeHash, setPhoneCodeHash] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
 
@@ -23,11 +22,10 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
     setLoading(true);
     try {
       const normalized = phone.trim().startsWith("+") ? phone.trim() : `+${phone.trim()}`;
-      const { phoneCodeHash } = await sendCode(normalized);
+      const { isCodeViaApp } = await sendCode(normalized);
       setPhone(normalized);
-      setPhoneCodeHash(phoneCodeHash);
       setStep("code");
-      toast.success("Code sent to your Telegram app");
+      toast.success(isCodeViaApp ? "Code sent to your Telegram app" : "Telegram sent a login code by SMS");
     } catch (e: any) {
       console.error(e);
       toast.error(e?.errorMessage || e?.message || "Failed to send code");
@@ -41,7 +39,7 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
     if (!code.trim()) return;
     setLoading(true);
     try {
-      const res = await signInWithCode(phone, phoneCodeHash, code.trim());
+      const res = await signInWithCode(phone, code.trim());
       if (res.ok) {
         toast.success("Signed in to Telegram");
         onSignedIn();

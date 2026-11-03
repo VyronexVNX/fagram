@@ -19,47 +19,37 @@ export function useDesktopNotifications(opts: {
     if (typeof window === "undefined" || !("Notification" in window)) return;
 
     if (Notification.permission === "default") {
-      // Request lazily — browsers block automatic prompts, so this is fine to call once.
       Notification.requestPermission().catch(() => {});
     }
 
     let unsub: (() => void) | null = null;
-    subscribeNewMessages((evt) => {
-      const msg: any = evt.message;
-      if (!msg || msg.out) return; // ignore our own messages
-      const peerId = String(
-        msg.peerId?.userId ?? msg.peerId?.chatId ?? msg.peerId?.channelId ?? ""
-      );
+    subscribeNewMessages((event) => {
+      const message = event?.message;
+      if (!message || message.out) return;
+      const peerId = String(message.peerId ?? message.peer?.id ?? "");
       const isActiveChat = peerId === activeRef.current;
       const tabVisible = document.visibilityState === "visible";
       if (isActiveChat && tabVisible) return;
-
       if (Notification.permission !== "granted") return;
 
-      const sender: any = evt.message?.sender;
-      const title =
-        sender?.title ||
-        [sender?.firstName, sender?.lastName].filter(Boolean).join(" ") ||
-        sender?.username ||
-        "Fagram";
-      const body = msg.message || (msg.media ? "📎 Sent an attachment" : "New message");
-
+      const title = message.senderName || "Fagram";
+      const body = message.content || (message.mediaKind ? "Sent an attachment" : "New message");
       try {
-        const n = new Notification(title, {
+        const notification = new Notification(title, {
           body: body.slice(0, 140),
           tag: `fagram:${peerId}`,
           icon: "/favicon.ico",
           silent: false,
         });
-        n.onclick = () => {
+        notification.onclick = () => {
           window.focus();
-          n.close();
+          notification.close();
         };
       } catch {
-        /* ignore */
+        // Browser notifications may be unavailable in restricted contexts.
       }
     })
-      .then((u) => (unsub = u))
+      .then((unsubscribe) => (unsub = unsubscribe))
       .catch(() => {});
 
     return () => {

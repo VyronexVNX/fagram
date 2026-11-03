@@ -1,14 +1,7 @@
-import { Buffer } from "buffer";
-import process from "process/browser";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 
 const root = document.getElementById("root")!;
-
-// GramJS expects Node-like globals in the browser.
-(globalThis as any).Buffer = (globalThis as any).Buffer || Buffer;
-(globalThis as any).process = (globalThis as any).process || process;
-(globalThis as any).global = globalThis;
 
 function showStartupError(error: unknown) {
   const message = error instanceof Error ? `${error.message}\n\n${error.stack || ""}` : String(error);

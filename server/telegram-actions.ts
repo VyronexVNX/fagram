@@ -1,0 +1,333 @@
+import bigInt from "big-integer";
+import { Api } from "telegram";
+import { CustomFile } from "telegram/client/uploads";
+import { serializeDialog, serializeMessage, toInputPeer } from "./telegram";
+
+const MAX_TRANSFER_BYTES = 3 * 1024 * 1024;
+
+function requirePeer(value: unknown) {
+  return toInputPeer(value);
+}
+
+function safeLimit(value: unknown, fallback: number, maximum: number) {
+  const limit = Number(value);
+  return Number.isInteger(limit) && limit > 0 ? Math.min(limit, maximum) : fallback;
+}
+
+function safeMessageId(value: unknown) {
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("A valid Telegram message is required.");
+  return id;
+}
+
+function safeMessageIds(value: unknown) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100) {
+    throw new Error("Select between 1 and 100 Telegram messages.");
+  }
+  return value.map(safeMessageId);
+}
+
+function mediaBytes(base64Value: unknown) {
+  if (typeof base64Value !== "string" || base64Value.length > Math.ceil(MAX_TRANSFER_BYTES * 4 / 3) + 8) {
+    throw new Error("Attachments must be 3 MB or smaller.");
+  }
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64Value)) {
+    throw new Error("The attachment could not be read.");
+  }
+  const buffer = Buffer.from(base64Value, "base64");
+  if (buffer.length === 0 || buffer.length > MAX_TRANSFER_BYTES) {
+    throw new Error("Attachments must be between 1 byte and 3 MB.");
+  }
+  return buffer;
+}
+
+function safeFilename(value: unknown) {
+  const name = String(value || "attachment").replace(/[\\/\0]/g, "_").slice(0, 180);
+  return name || "attachment";
+}
+
+function documentAttributes(attributes: any[] = []) {
+  return attributes.map((attribute) => {
+    const result: Record<string, unknown> = { className: attribute.className };
+    for (const key of ["alt", "fileName", "duration", "voice", "title", "w", "h"]) {
+      if (attribute[key] !== undefined) result[key] = attribute[key];
+    }
+    if (attribute.stickerset?.shortName) {
+      result.stickerset = { shortName: attribute.stickerset.shortName };
+    }
+    return result;
+  });
+}
+
+function serializeSticker(document: any) {
+  const attributes = Array.isArray(document?.attributes) ? document.attributes : [];
+  const stickerAttribute = attributes.find((attribute: any) => attribute.className === "DocumentAttributeSticker");
+  if (!document || !stickerAttribute) return null;
+  const sizeAttribute = attributes.find((attribute: any) => attribute.className === "DocumentAttributeImageSize");
+  return {
+    id: String(document.id),
+    emoji: stickerAttribute.alt || "Sticker",
+    setName: stickerAttribute.stickerset?.shortName,
+    isAnimated: attributes.some((attribute: any) => attribute.className === "DocumentAttributeAnimated"),
+    isVideo: attributes.some((attribute: any) => attribute.className === "DocumentAttributeVideo"),
+    w: sizeAttribute?.w,
+    h: sizeAttribute?.h,
+    doc: {
+      id: String(document.id),
+      accessHash: String(document.accessHash),
+      fileReference: Buffer.from(document.fileReference || []).toString("base64"),
+      dcId: Number(document.dcId || 0),
+      mimeType: String(document.mimeType || "application/octet-stream"),
+      size: Number(document.size || 0),
+      attributes: documentAttributes(attributes),
+    },
+  };
+}
+
+export async function runTelegramAction(client: any, action: string, payload: any = {}): Promise<any> {
+  switch (action) {
+    case "getMe":
+      return client.getMe().then((user: any) => ({
+        id: String(user.id),
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        username: user.username || "",
+      }));
+
+    case "listDialogs": {
+      const dialogs = await client.getDialogs({ limit: 80 });
+      return dialogs.map(serializeDialog).filter(Boolean);
+    }
+
+    case "getHistory": {
+      const peer = requirePeer(payload.peer);
+      const messages = await client.getMessages(peer, {
+        limit: safeLimit(payload.limit, 30, 100),
+        offsetId: Math.max(0, Number(payload.offsetId) || 0),
+      });
+      return messages
+        .filter((message: any) => message && (message.message || message.media || message.action))
+        .map(serializeMessage)
+        .reverse();
+    }
+
+    case "searchMessages": {
+      const query = String(payload.query || "").trim().slice(0, 128);
+      if (!query) return [];
+      const messages = await client.getMessages(requirePeer(payload.peer), {
+        search: query,
+        limit: safeLimit(payload.limit, 30, 50),
+      });
+      return messages
+        .filter((message: any) => message && (message.message || message.media))
+        .map(serializeMessage);
+    }
+
+    case "searchGlobal": {
+      const query = String(payload.query || "").trim().slice(0, 64);
+      if (query.length < 2) return [];
+      const result = await client.invoke(new Api.contacts.Search({ q: query, limit: safeLimit(payload.limit, 20, 50) }));
+      const hits = [];
+      for (const user of result?.users || []) {
+        if (!user) continue;
+        hits.push({
+          id: String(user.id),
+          name: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.username || "Unknown",
+          username: user.username,
+          peer: {
+            type: "user",
+            id: String(user.id),
+            accessHash: user.accessHash == null ? undefined : String(user.accessHash),
+            self: !!user.self,
+          },
+          isUser: true,
+          isGroup: false,
+          isChannel: false,
+        });
+      }
+      for (const chat of result?.chats || []) {
+        if (!chat) continue;
+        const channel = chat.className === "Channel";
+        hits.push({
+          id: String(chat.id),
+          name: chat.title || chat.username || "Unknown",
+          username: chat.username,
+          peer: channel
+            ? { type: "channel", id: String(chat.id), accessHash: String(chat.accessHash) }
+            : { type: "group", id: String(chat.id) },
+          isUser: false,
+          isGroup: !channel || !chat.broadcast,
+          isChannel: channel && !!chat.broadcast,
+        });
+      }
+      return hits.slice(0, safeLimit(payload.limit, 20, 50));
+    }
+
+    case "resolveReplySnippets": {
+      const ids = Array.isArray(payload.ids)
+        ? payload.ids.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0).slice(0, 100)
+        : [];
+      if (!ids.length) return {};
+      const messages = await client.getMessages(requirePeer(payload.peer), { ids });
+      return Object.fromEntries(
+        messages
+          .filter(Boolean)
+          .map((message: any) => [
+            String(message.id),
+            {
+              name: message.sender?.firstName || message.sender?.title || message.sender?.username,
+              text: message.message || (message.media ? "Attachment" : ""),
+            },
+          ])
+      );
+    }
+
+    case "downloadMessageMedia": {
+      const peer = requirePeer(payload.peer);
+      const [message] = await client.getMessages(peer, { ids: safeMessageId(payload.messageId) });
+      if (!message?.media) return null;
+      const result = await client.downloadMedia(message, {});
+      if (!result) return null;
+      const buffer = Buffer.isBuffer(result) ? result : Buffer.from(result as any);
+      if (buffer.length > MAX_TRANSFER_BYTES) throw new Error("This file is too large to preview in the app.");
+      return { base64: buffer.toString("base64"), mimeType: message.media.document?.mimeType || "application/octet-stream" };
+    }
+
+    case "sendText": {
+      const text = String(payload.text || "");
+      if (!text.trim() || Buffer.byteLength(text, "utf8") > 4096) {
+        throw new Error("Messages must contain text and be no longer than 4,096 characters.");
+      }
+      const result = await client.sendMessage(requirePeer(payload.peer), {
+        message: text,
+        ...(payload.replyToId ? { replyTo: safeMessageId(payload.replyToId) } : {}),
+      });
+      return serializeMessage(result);
+    }
+
+    case "editMessageText": {
+      const text = String(payload.text || "");
+      if (Buffer.byteLength(text, "utf8") > 4096) throw new Error("Messages must be no longer than 4,096 characters.");
+      const result = await client.editMessage(requirePeer(payload.peer), {
+        message: safeMessageId(payload.messageId),
+        text,
+      });
+      return serializeMessage(result);
+    }
+
+    case "deleteMessages": {
+      const ids = safeMessageIds(payload.ids);
+      await client.deleteMessages(requirePeer(payload.peer), ids, { revoke: true });
+      return { success: true };
+    }
+
+    case "forwardMessages": {
+      const ids = safeMessageIds(payload.messageIds);
+      const result = await client.forwardMessages(requirePeer(payload.toPeer), {
+        fromPeer: requirePeer(payload.fromPeer),
+        messages: ids,
+      });
+      return result.map(serializeMessage);
+    }
+
+    case "sendReaction": {
+      const emoji = typeof payload.emoji === "string" ? payload.emoji.slice(0, 32) : "";
+      await client.invoke(new Api.messages.SendReaction({
+        peer: requirePeer(payload.peer),
+        msgId: safeMessageId(payload.messageId),
+        reaction: emoji ? [new Api.ReactionEmoji({ emoticon: emoji })] : [],
+        addToRecent: true,
+      }));
+      return { success: true };
+    }
+
+    case "sendMedia": {
+      const buffer = mediaBytes(payload.base64);
+      const file = new CustomFile(safeFilename(payload.fileName), buffer.length, "", buffer);
+      const mimeType = String(payload.mimeType || "").slice(0, 128);
+      const forceDocument = !mimeType.startsWith("image/") && !mimeType.startsWith("video/");
+      const result = await client.sendFile(requirePeer(payload.peer), {
+        file,
+        caption: String(payload.caption || "").slice(0, 1024),
+        forceDocument,
+        ...(payload.replyToId ? { replyTo: safeMessageId(payload.replyToId) } : {}),
+      });
+      return serializeMessage(result);
+    }
+
+    case "sendVoiceNote": {
+      const buffer = mediaBytes(payload.base64);
+      const file = new CustomFile(safeFilename(payload.fileName || "voice-note.ogg"), buffer.length, "", buffer);
+      const duration = Math.max(1, Math.min(3600, Math.round(Number(payload.duration) || 1)));
+      const result = await client.sendFile(requirePeer(payload.peer), {
+        file,
+        voiceNote: true,
+        attributes: [new Api.DocumentAttributeAudio({ voice: true, duration })],
+        ...(payload.replyToId ? { replyTo: safeMessageId(payload.replyToId) } : {}),
+      });
+      return serializeMessage(result);
+    }
+
+    case "getStickers": {
+      const result = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
+      return (result?.stickers || [])
+        .map(serializeSticker)
+        .filter(Boolean)
+        .slice(0, safeLimit(payload.limit, 100, 300));
+    }
+
+    case "downloadStickerThumb": {
+      const stickerId = String(payload.stickerId || "");
+      if (!stickerId) return null;
+      const recent = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
+      const document = (recent?.stickers || []).find((item: any) => String(item.id) === stickerId);
+      if (!document) return null;
+      const downloaded = await client.downloadMedia(document, { thumb: -1 });
+      if (!downloaded) return null;
+      const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded as any);
+      if (buffer.length > MAX_TRANSFER_BYTES) return null;
+      return {
+        base64: buffer.toString("base64"),
+        mimeType: document.mimeType || "image/webp",
+      };
+    }
+
+    case "sendSticker": {
+      const document = payload.sticker?.doc;
+      if (!document?.id || !document?.accessHash || typeof document.fileReference !== "string") {
+        throw new Error("That sticker is no longer available. Refresh the sticker list and try again.");
+      }
+      const inputDocument = new Api.InputDocument({
+        id: bigInt(String(document.id)),
+        accessHash: bigInt(String(document.accessHash)),
+        fileReference: Buffer.from(document.fileReference, "base64"),
+      });
+      const result = await client.sendFile(requirePeer(payload.peer), { file: inputDocument });
+      return serializeMessage(result);
+    }
+
+    case "pinDialog":
+      await client.pinDialogs([requirePeer(payload.peer)], !!payload.pinned);
+      return { success: true };
+
+    case "muteDialog":
+      await client.muteDialogs([requirePeer(payload.peer)], !!payload.muted);
+      return { success: true };
+
+    case "sendTypingAction":
+      await client.invoke(new Api.messages.SetTyping({
+        peer: requirePeer(payload.peer),
+        action: payload.typing
+          ? new Api.SendMessageTypingAction()
+          : new Api.SendMessageCancelAction(),
+      }));
+      return { success: true };
+
+    case "markRead":
+      await client.markAsRead(requirePeer(payload.peer), Number(payload.maxId) > 0 ? safeMessageId(payload.maxId) : undefined);
+      return { success: true };
+
+    default:
+      throw new Error("That Telegram action is not supported.");
+  }
+}

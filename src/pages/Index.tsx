@@ -96,7 +96,7 @@ const Index = () => {
   }
 
   if (!signedIn) {
-    return <AuthPage onSignedIn={refresh} />;
+    return <AuthPage onSignedIn={refresh} backendNotice={error} />;
   }
 
   const filtered = dialogs.filter((d) =>
