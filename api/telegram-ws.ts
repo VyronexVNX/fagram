@@ -19,8 +19,8 @@ const server = createServer((_req, res) => {
   res.end("WebSocket upgrade required.");
 });
 
-const webSockets = new WebSocketServer({
-  server,
+export const webSockets = new WebSocketServer({
+  noServer: true,
   maxPayload: 5 * 1024 * 1024,
   verifyClient: (info, done) => {
     if (!isSameOrigin(info.req)) return done(false, 403, "Forbidden");
@@ -135,6 +135,10 @@ webSockets.on("connection", (socket, request) => {
     if (socket.readyState === WebSocket.OPEN) socket.close(1011, "Telegram connection failed.");
     await closeClient();
   });
+});
+
+server.on("upgrade", (request, socket, head) => {
+  webSockets.handleUpgrade(request, socket, head, (ws) => webSockets.emit("connection", ws, request));
 });
 
 export default server;

@@ -1,0 +1,1 @@
+- Telegram server functions in api/ also run inside the dev server via vite.telegram-dev.ts, so the preview can sign in without Vercel.
