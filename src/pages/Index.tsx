@@ -48,6 +48,10 @@ const Index = () => {
     messages,
     send,
     sendAttachment,
+    sendVoice,
+    edit,
+    remove,
+    react,
     retryFailed,
     loadMedia,
     loadOlder,
@@ -96,7 +100,7 @@ const Index = () => {
   }
 
   if (!signedIn) {
-    return <AuthPage onSignedIn={refresh} />;
+    return <AuthPage onSignedIn={refresh} backendNotice={error} />;
   }
 
   const filtered = dialogs.filter((d) =>
@@ -113,10 +117,9 @@ const Index = () => {
   const Sidebar = (
     <div className="flex h-full flex-col bg-card border-r border-border">
       <div className="flex items-center justify-between p-3 border-b border-border">
-        <div className="flex items-center gap-2">
+        <h1 className="flex items-center">
           <FagramLogo size="sm" />
-          <h1 className="font-display text-base font-bold gradient-text">Fagram</h1>
-        </div>
+        </h1>
         <div className="flex items-center gap-2">
           {me && (
             <span className="text-xs text-muted-foreground truncate max-w-[120px]">
@@ -209,6 +212,7 @@ const Index = () => {
 
   const ChatPane = selected ? (
     <ChatArea
+      key={selected.id}
       chatName={selected.name}
       chatAvatar={selected.avatarUrl}
       isOnline={selected.isOnline}
@@ -219,6 +223,10 @@ const Index = () => {
       onTyping={notifyTyping}
       onSendMessage={send}
       onSendAttachment={sendAttachment}
+      onSendVoice={sendVoice}
+      onEditMessage={edit}
+      onDeleteMessage={remove}
+      onReact={react}
       onLoadMedia={loadMedia}
       onRetry={retryFailed}
       onLoadOlder={loadOlder}

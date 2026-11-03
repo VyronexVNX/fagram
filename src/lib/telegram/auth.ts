@@ -1,79 +1,35 @@
-import { Api } from "telegram";
-import { computeCheck } from "telegram/Password";
-import { getClient, saveSession, clearSession, resetClient } from "./client";
-
-export async function sendCode(phone: string): Promise<{ phoneCodeHash: string }> {
-  const client: any = await getClient();
-  const result: any = await client.invoke(
-    new Api.auth.SendCode({
-      phoneNumber: phone,
-      apiId: client.apiId,
-      apiHash: client.apiHash,
-      settings: new Api.CodeSettings({
-        allowFlashcall: false,
-        currentNumber: true,
-        allowAppHash: true,
-      }),
-    })
-  );
-  return { phoneCodeHash: result.phoneCodeHash };
-}
+import { closeRealtime, getTelegramSession, requestTelegramAuth } from "./client";
 
 export type SignInResult =
   | { ok: true }
   | { ok: false; needsPassword: true }
   | { ok: false; error: string };
 
-export async function signInWithCode(
-  phone: string,
-  phoneCodeHash: string,
-  code: string
-): Promise<SignInResult> {
-  const client = await getClient();
-  try {
-    await client.invoke(
-      new Api.auth.SignIn({
-        phoneNumber: phone,
-        phoneCodeHash,
-        phoneCode: code,
-      })
-    );
-    saveSession(client);
-    return { ok: true };
-  } catch (e: any) {
-    const msg: string = e?.errorMessage || e?.message || String(e);
-    if (msg.includes("SESSION_PASSWORD_NEEDED")) {
-      return { ok: false, needsPassword: true };
-    }
-    return { ok: false, error: msg };
-  }
+export async function sendCode(phone: string): Promise<{ isCodeViaApp: boolean }> {
+  return requestTelegramAuth("sendCode", { phone });
+}
+
+export async function signInWithCode(_phone: string, code: string): Promise<SignInResult> {
+  const result = await requestTelegramAuth<{ success: boolean; needsPassword?: boolean }>("signInWithCode", { code });
+  if (result.needsPassword) return { ok: false, needsPassword: true };
+  return { ok: true };
 }
 
 export async function checkPassword(password: string): Promise<SignInResult> {
-  const client = await getClient();
-  try {
-    const pwd = await client.invoke(new Api.account.GetPassword());
-    const check = await computeCheck(pwd, password);
-    await client.invoke(new Api.auth.CheckPassword({ password: check }));
-    saveSession(client);
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.errorMessage || e?.message || String(e) };
-  }
+  await requestTelegramAuth("checkPassword", { password });
+  return { ok: true };
 }
 
 export async function logout() {
   try {
-    const client = await getClient();
-    await client.invoke(new Api.auth.LogOut());
-  } catch {
-    /* ignore */
+    await requestTelegramAuth("logout");
+  } finally {
+    closeRealtime();
   }
-  clearSession();
-  await resetClient();
 }
 
 export async function getMe() {
-  const client = await getClient();
-  return await client.getMe();
+  const session = await getTelegramSession();
+  if (!session.authorized || !session.user) throw new Error("Sign in to Telegram first.");
+  return session.user;
 }

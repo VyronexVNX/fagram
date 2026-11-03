@@ -12,17 +12,19 @@ serve(async (req) => {
     const { action } = await req.json();
 
     if (action === "getConfig") {
-      const apiId = Deno.env.get("TELEGRAM_API_ID");
-      const apiHash = Deno.env.get("TELEGRAM_API_HASH");
-      if (!apiId || !apiHash) {
-        return new Response(
-          JSON.stringify({ success: false, error: "Telegram API credentials not configured" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
       return new Response(
-        JSON.stringify({ success: true, apiId: Number(apiId), apiHash }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({
+          success: false,
+          error: "Telegram MTProto credentials are server-side only; browser connections are disabled.",
+        }),
+        {
+          status: 410,
+          headers: {
+            ...corsHeaders,
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json",
+          },
+        }
       );
     }
 

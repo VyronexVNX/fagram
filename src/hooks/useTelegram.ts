@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  getClient,
-  getSavedSession,
-  clearSession,
+  getConnectionState,
+  getTelegramSession,
   onConnectionState,
+  TelegramBackendUnavailableError,
   type ConnectionState,
 } from "@/lib/telegram/client";
-import { logout as tgLogout } from "@/lib/telegram/auth";
+import { logout as telegramLogout } from "@/lib/telegram/auth";
 
 export type TgStatus = "loading" | "signed_out" | "signed_in" | "error";
 
@@ -14,42 +14,40 @@ export function useTelegram() {
   const [status, setStatus] = useState<TgStatus>("loading");
   const [me, setMe] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [connection, setConnection] = useState<ConnectionState>("connecting");
+  const [connection, setConnection] = useState<ConnectionState>(getConnectionState());
 
   const refresh = useCallback(async () => {
     setError(null);
     try {
-      if (!getSavedSession()) {
-        await getClient();
+      const session = await getTelegramSession();
+      if (!session.authorized || !session.user) {
+        setMe(null);
         setStatus("signed_out");
         return;
       }
-      const client = await getClient();
-      const authed = await client.isUserAuthorized();
-      if (!authed) {
-        clearSession();
-        setStatus("signed_out");
-        return;
-      }
-      const user = await client.getMe();
-      setMe(user);
+      setMe(session.user);
       setStatus("signed_in");
-    } catch (e: any) {
-      console.error("Telegram init error:", e);
-      setError(e?.message || "Failed to connect to Telegram");
+    } catch (cause) {
+      if (cause instanceof TelegramBackendUnavailableError) {
+        setMe(null);
+        setError(cause.message);
+        setStatus("signed_out");
+        return;
+      }
+      setError(cause instanceof Error ? cause.message : "Failed to connect to Telegram.");
       setStatus("error");
     }
   }, []);
 
   useEffect(() => {
-    refresh();
-    const unsub = onConnectionState(setConnection);
-    return () => unsub();
+    const unsubscribe = onConnectionState(setConnection);
+    void refresh();
+    return unsubscribe;
   }, [refresh]);
 
   const signOut = useCallback(async () => {
     setStatus("loading");
-    await tgLogout();
+    await telegramLogout();
     setMe(null);
     await refresh();
   }, [refresh]);

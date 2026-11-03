@@ -4,98 +4,60 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fagram Design System - Modern Dark Messenger */
+/* Fagram Design System - white surfaces with logo-blue accents */
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 220 25% 10%;
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 224 56% 18%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 25% 10%;
+    --card-foreground: 224 56% 18%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 25% 10%;
+    --popover-foreground: 224 56% 18%;
 
-    --primary: 174 72% 45%;
+    --primary: 214 95% 49%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 25% 10%;
+    --secondary: 209 100% 95%;
+    --secondary-foreground: 224 56% 18%;
 
-    --muted: 220 15% 95%;
-    --muted-foreground: 220 10% 50%;
+    --muted: 214 30% 96%;
+    --muted-foreground: 217 16% 46%;
 
-    --accent: 174 72% 45%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 198 100% 93%;
+    --accent-foreground: 214 88% 36%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 15% 90%;
-    --input: 220 15% 90%;
-    --ring: 174 72% 45%;
+    --border: 214 32% 90%;
+    --input: 214 32% 90%;
+    --ring: 214 95% 49%;
 
     --radius: 1rem;
 
     /* Fagram custom tokens */
-    --fagram-primary: 174 72% 45%;
-    --fagram-primary-glow: 174 72% 55%;
-    --fagram-secondary: 200 85% 55%;
-    --fagram-dark: 220 25% 8%;
-    --fagram-dark-surface: 220 20% 12%;
-    --fagram-dark-elevated: 220 18% 16%;
+    --fagram-primary: 198 100% 47%;
+    --fagram-primary-glow: 198 100% 56%;
+    --fagram-secondary: 217 94% 54%;
+    --fagram-dark: 224 56% 18%;
+    --fagram-dark-surface: 223 48% 22%;
+    --fagram-dark-elevated: 223 36% 29%;
     --fagram-online: 142 71% 45%;
-    --fagram-unread: 174 72% 45%;
-    --fagram-typing: 200 85% 55%;
+    --fagram-unread: 214 95% 49%;
+    --fagram-typing: 198 100% 47%;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 220 25% 10%;
-    --sidebar-primary: 174 72% 45%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 224 56% 18%;
+    --sidebar-primary: 214 95% 49%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 95%;
-    --sidebar-accent-foreground: 220 25% 10%;
-    --sidebar-border: 220 15% 90%;
-    --sidebar-ring: 174 72% 45%;
-  }
-
-  .dark {
-    --background: 220 25% 8%;
-    --foreground: 210 40% 98%;
-
-    --card: 220 20% 12%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 220 20% 12%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 174 72% 50%;
-    --primary-foreground: 220 25% 8%;
-
-    --secondary: 220 18% 16%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 220 18% 16%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 174 72% 50%;
-    --accent-foreground: 220 25% 8%;
-
-    --destructive: 0 62% 45%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 220 15% 20%;
-    --input: 220 15% 20%;
-    --ring: 174 72% 50%;
-
-    --sidebar-background: 220 20% 10%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 174 72% 50%;
-    --sidebar-primary-foreground: 220 25% 8%;
-    --sidebar-accent: 220 18% 16%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 220 15% 20%;
-    --sidebar-ring: 174 72% 50%;
+    --sidebar-accent: 209 100% 95%;
+    --sidebar-accent-foreground: 224 56% 18%;
+    --sidebar-border: 214 32% 90%;
+    --sidebar-ring: 214 95% 49%;
   }
 }
 
@@ -105,12 +67,21 @@
   }
 
   html {
+    color-scheme: light;
+    background-color: hsl(var(--background));
     font-family: 'Inter', system-ui, sans-serif;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
+    min-height: 100vh;
+    background-color: hsl(var(--background));
     font-feature-settings: "cv11", "ss01";
+  }
+
+  #root {
+    min-height: 100vh;
+    background-color: hsl(var(--background));
   }
 }
 

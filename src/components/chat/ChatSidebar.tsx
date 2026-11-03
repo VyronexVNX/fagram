@@ -47,10 +47,9 @@ export function ChatSidebar({
     <div className="flex h-full flex-col bg-card border-r border-border">
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-border">
-        <div className="flex items-center gap-2">
+        <h1 className="flex items-center">
           <FagramLogo size="sm" />
-          <h1 className="font-display text-base font-bold gradient-text">Fagram</h1>
-        </div>
+        </h1>
         <div className="flex items-center gap-1">
           {currentUser?.userId && (
             <NewChatDialog 
