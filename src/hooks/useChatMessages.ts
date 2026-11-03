@@ -81,7 +81,7 @@ export function useChatMessages(peer: any | null) {
         return;
       }
 
-      const message = event?.message as ChatMessage | undefined;
+      const message = event?.message as (ChatMessage & { peer?: any }) | undefined;
       if (!message) return;
       if (peerKeyOf(message.peer) !== targetKey) return;
 
