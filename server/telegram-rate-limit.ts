@@ -64,9 +64,12 @@ export async function checkTelegramAuthRateLimit(
   action: TelegramAuthRateLimitAction,
   phone: string
 ): Promise<number | null> {
-  const { client, token } = getRedisClient();
   const limits = RULES[action];
   const ip = getClientIp(req);
+  if (!process.env.KV_REST_API_URL?.trim() || !process.env.KV_REST_API_TOKEN?.trim()) {
+    return memoryLimit([`${action}:ip:${ip}`, limits.ip], [`${action}:phone:${phone}`, limits.phone]);
+  }
+  const { client, token } = getRedisClient();
   const [ipResult, phoneResult] = await Promise.all([
     getLimiter(client, action, "ip", limits.ip).limit(hashIdentifier(token, `${action}:ip`, ip)),
     getLimiter(client, action, "phone", limits.phone).limit(hashIdentifier(token, `${action}:phone`, phone)),
@@ -76,4 +79,24 @@ export async function checkTelegramAuthRateLimit(
 
   const retryAt = Math.max(...blockedResults.map((result) => result.reset));
   return Math.max(1, Math.ceil((retryAt - Date.now()) / 1000));
+}
+
+// In-memory fallback for environments without Redis (e.g. the preview dev server).
+const WINDOW_MS = 15 * 60 * 1000;
+const memoryHits = new Map<string, number[]>();
+
+function memoryLimit(...checks: [string, number][]): number | null {
+  const now = Date.now();
+  let retryAfter: number | null = null;
+  for (const [key, max] of checks) {
+    const hits = (memoryHits.get(key) || []).filter((time) => now - time < WINDOW_MS);
+    if (hits.length >= max) {
+      const wait = Math.max(1, Math.ceil((hits[0] + WINDOW_MS - now) / 1000));
+      retryAfter = Math.max(retryAfter ?? 0, wait);
+    }
+    memoryHits.set(key, hits);
+  }
+  if (retryAfter !== null) return retryAfter;
+  for (const [key] of checks) memoryHits.get(key)!.push(now);
+  return null;
 }
