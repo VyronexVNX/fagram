@@ -1,4 +1,9 @@
 import type { Plugin, ViteDevServer } from "vite";
+import path from "node:path";
+import createJiti from "jiti";
+
+const load = createJiti(__filename, { interopDefault: false, cache: false });
+const apiFile = (name: string) => load(path.resolve(__dirname, "api", name));
 
 // Runs the /api Telegram server functions inside the Vite dev server so the preview can sign in.
 export function telegramDevApi(): Plugin {
@@ -8,7 +13,7 @@ export function telegramDevApi(): Plugin {
     configureServer(server: ViteDevServer) {
       server.middlewares.use("/api/telegram-auth", async (req, res) => {
         try {
-          const mod = await server.ssrLoadModule("/api/telegram-auth.ts");
+          const mod = apiFile("telegram-auth.ts");
           await mod.default(req, res);
         } catch (error) {
           res.statusCode = 500;
@@ -19,7 +24,7 @@ export function telegramDevApi(): Plugin {
       server.httpServer?.on("upgrade", async (req, socket, head) => {
         if (!req.url?.startsWith("/api/telegram-ws")) return;
         try {
-          const mod = await server.ssrLoadModule("/api/telegram-ws.ts");
+          const mod = apiFile("telegram-ws.ts");
           mod.webSockets.handleUpgrade(req, socket, head, (ws: any) => mod.webSockets.emit("connection", ws, req));
         } catch {
           socket.destroy();
