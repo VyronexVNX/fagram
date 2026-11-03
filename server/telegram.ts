@@ -61,15 +61,18 @@ export async function disconnectTelegramClient(client: any) {
 
 export function isSameOrigin(req: IncomingMessage) {
   const origin = req.headers.origin;
-  const host = req.headers.host;
-  if (typeof origin !== "string" || typeof host !== "string") return false;
+  const forwarded = req.headers["x-forwarded-host"];
+  const hosts = [req.headers.host, ...(typeof forwarded === "string" ? forwarded.split(",") : [])]
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim().toLowerCase());
+  if (typeof origin !== "string" || hosts.length === 0) return false;
 
   try {
     const parsedOrigin = new URL(origin);
     const protocol = parsedOrigin.protocol;
     if (protocol !== "https:" && protocol !== "http:") return false;
     if (process.env.NODE_ENV === "production" && protocol !== "https:") return false;
-    return parsedOrigin.host.toLowerCase() === host.toLowerCase();
+    return hosts.includes(parsedOrigin.host.toLowerCase());
   } catch {
     return false;
   }

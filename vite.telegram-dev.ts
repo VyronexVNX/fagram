@@ -1,0 +1,30 @@
+import type { Plugin, ViteDevServer } from "vite";
+
+// Runs the /api Telegram server functions inside the Vite dev server so the preview can sign in.
+export function telegramDevApi(): Plugin {
+  return {
+    name: "fagram-telegram-dev-api",
+    apply: "serve",
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use("/api/telegram-auth", async (req, res) => {
+        try {
+          const mod = await server.ssrLoadModule("/api/telegram-auth.ts");
+          await mod.default(req, res);
+        } catch (error) {
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: error instanceof Error ? error.message : "Server error" }));
+        }
+      });
+      server.httpServer?.on("upgrade", async (req, socket, head) => {
+        if (!req.url?.startsWith("/api/telegram-ws")) return;
+        try {
+          const mod = await server.ssrLoadModule("/api/telegram-ws.ts");
+          mod.webSockets.handleUpgrade(req, socket, head, (ws: any) => mod.webSockets.emit("connection", ws, req));
+        } catch {
+          socket.destroy();
+        }
+      });
+    },
+  };
+}
