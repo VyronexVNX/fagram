@@ -67,7 +67,7 @@ function messagePreview(message: Message) {
   return "Message";
 }
 
-export function ChatArea({រឬმუნ
+export function ChatArea({
   chatName,
   chatAvatar,
   isOnline,
