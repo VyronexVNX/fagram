@@ -2,6 +2,29 @@ import type { Plugin, ViteDevServer } from "vite";
 import path from "node:path";
 import createJiti from "jiti";
 
+// The preview runtime throws on localStorage access; GramJS reads it to cache its schema.
+function ensureMemoryLocalStorage() {
+  try {
+    void (globalThis as any).localStorage?.length;
+    return;
+  } catch {
+    // fall through to the in-memory shim
+  }
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      get length() { return data.size; },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, String(v)),
+      removeItem: (k: string) => void data.delete(k),
+      clear: () => data.clear(),
+    },
+  });
+}
+ensureMemoryLocalStorage();
+
 const load = createJiti(__filename, { interopDefault: false, cache: false });
 const apiFile = (name: string) => load(path.resolve(__dirname, "api", name));
 
