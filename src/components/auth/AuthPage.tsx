@@ -35,7 +35,7 @@ export function AuthPage({
         >
           {backendNotice && (
             <Alert className="mb-4 border-primary/30">
-              <AlertTitle>Vercel functions needed</AlertTitle>
+              <AlertTitle>Sign-in service unavailable</AlertTitle>
               <AlertDescription>{backendNotice}</AlertDescription>
             </Alert>
           )}
@@ -48,7 +48,7 @@ export function AuthPage({
           transition={{ delay: 0.3 }}
           className="text-center text-xs text-muted-foreground mt-5"
         >
-          Your Telegram API credentials stay server-side. Sign-in state is maintained with a secure, HttpOnly cookie on Vercel.
+          Telegram API credentials stay on the server. Sign-in state uses a secure, HttpOnly cookie over HTTPS.
         </motion.p>
       </div>
     </div>

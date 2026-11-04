@@ -7,7 +7,7 @@ export type ConnectionState =
 
 export class TelegramBackendUnavailableError extends Error {
   constructor() {
-    super("Telegram sign-in is available on a Vercel deployment; this preview does not run the server functions.");
+    super("The Telegram sign-in service could not be reached. Check your connection and try again.");
     this.name = "TelegramBackendUnavailableError";
   }
 }

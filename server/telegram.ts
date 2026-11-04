@@ -61,7 +61,11 @@ export async function disconnectTelegramClient(client: any) {
 
 export function isSameOrigin(req: IncomingMessage) {
   const origin = req.headers.origin;
-  const host = req.headers.host;
+  const forwardedHost = req.headers["x-forwarded-host"];
+  const previewHost = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
+  const host = process.env.NODE_ENV === "production"
+    ? req.headers.host
+    : previewHost?.split(",")[0].trim() || req.headers.host;
   if (typeof origin !== "string" || typeof host !== "string") return false;
 
   try {
@@ -136,10 +140,20 @@ function encodeCookie(value: string) {
   return Buffer.from(value, "utf8").toString("base64url");
 }
 
-function setCookie(req: IncomingMessage, res: ServerResponse, name: string, value: string, maxAge: number) {
+function cookieSecurity(req: IncomingMessage) {
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
-  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https";
-  const sameSite = secure ? "None" : "Lax";
+  let originIsSecure = false;
+  try {
+    originIsSecure = new URL(String(req.headers.origin || "")).protocol === "https:";
+  } catch {
+    originIsSecure = false;
+  }
+  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https" || originIsSecure;
+  return { secure, sameSite: secure ? "None" : "Lax" };
+}
+
+function setCookie(req: IncomingMessage, res: ServerResponse, name: string, value: string, maxAge: number) {
+  const { secure, sameSite } = cookieSecurity(req);
   const cookie = `${name}=${encodeCookie(value)}; Path=${COOKIE_PATH}; Max-Age=${maxAge}; HttpOnly; SameSite=${sameSite}${secure ? "; Secure" : ""}`;
   const existing = res.getHeader("Set-Cookie");
   const cookies = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
@@ -147,9 +161,7 @@ function setCookie(req: IncomingMessage, res: ServerResponse, name: string, valu
 }
 
 function clearCookie(req: IncomingMessage, res: ServerResponse, name: string) {
-  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
-  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https";
-  const sameSite = secure ? "None" : "Lax";
+  const { secure, sameSite } = cookieSecurity(req);
   const cookie = `${name}=; Path=${COOKIE_PATH}; Max-Age=0; HttpOnly; SameSite=${sameSite}${secure ? "; Secure" : ""}`;
   const existing = res.getHeader("Set-Cookie");
   const cookies = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
