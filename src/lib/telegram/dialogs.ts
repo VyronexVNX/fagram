@@ -33,12 +33,20 @@ export interface ReplySnippet {
   text: string;
 }
 
+export interface TelegramPeerRef {
+  type: "user" | "group" | "channel";
+  id: string;
+  accessHash?: string;
+  self?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   content: string;
   senderId: string;
   senderName?: string;
   peerId?: string;
+  peer?: TelegramPeerRef;
   timestamp: Date;
   isRead: boolean;
   out: boolean;

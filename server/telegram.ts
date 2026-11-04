@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import bigInt from "big-integer";
 import { Api, TelegramClient } from "telegram";
-import { StringSession } from "telegram/sessions";
+import { StringSession } from "telegram/sessions/index.js";
 
 export type PeerRef = {
   type: "user" | "group" | "channel";
@@ -61,10 +61,15 @@ export async function disconnectTelegramClient(client: any) {
 
 export function isSameOrigin(req: IncomingMessage) {
   const origin = req.headers.origin;
-  const forwarded = req.headers["x-forwarded-host"];
-  const hosts = [req.headers.host, ...(typeof forwarded === "string" ? forwarded.split(",") : [])]
+  const forwardedHost = req.headers["x-forwarded-host"];
+  const forwardedHosts = (Array.isArray(forwardedHost) ? forwardedHost : [forwardedHost])
     .filter((value): value is string => typeof value === "string")
+    .flatMap((value) => value.split(","))
     .map((value) => value.trim().toLowerCase());
+  const requestHost = req.headers.host?.trim().toLowerCase();
+  const hosts = process.env.NODE_ENV === "production"
+    ? requestHost ? [requestHost] : []
+    : [...(requestHost ? [requestHost] : []), ...forwardedHosts];
   if (typeof origin !== "string" || hosts.length === 0) return false;
 
   try {
@@ -139,10 +144,20 @@ function encodeCookie(value: string) {
   return Buffer.from(value, "utf8").toString("base64url");
 }
 
-function setCookie(req: IncomingMessage, res: ServerResponse, name: string, value: string, maxAge: number) {
+function cookieSecurity(req: IncomingMessage) {
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
-  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https";
-  const sameSite = secure ? "None" : "Lax";
+  let originIsSecure = false;
+  try {
+    originIsSecure = new URL(String(req.headers.origin || "")).protocol === "https:";
+  } catch {
+    originIsSecure = false;
+  }
+  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https" || originIsSecure;
+  return { secure, sameSite: secure ? "None" : "Lax" };
+}
+
+function setCookie(req: IncomingMessage, res: ServerResponse, name: string, value: string, maxAge: number) {
+  const { secure, sameSite } = cookieSecurity(req);
   const cookie = `${name}=${encodeCookie(value)}; Path=${COOKIE_PATH}; Max-Age=${maxAge}; HttpOnly; SameSite=${sameSite}${secure ? "; Secure" : ""}`;
   const existing = res.getHeader("Set-Cookie");
   const cookies = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
@@ -150,9 +165,7 @@ function setCookie(req: IncomingMessage, res: ServerResponse, name: string, valu
 }
 
 function clearCookie(req: IncomingMessage, res: ServerResponse, name: string) {
-  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
-  const secure = process.env.NODE_ENV === "production" || forwardedProto === "https";
-  const sameSite = secure ? "None" : "Lax";
+  const { secure, sameSite } = cookieSecurity(req);
   const cookie = `${name}=; Path=${COOKIE_PATH}; Max-Age=0; HttpOnly; SameSite=${sameSite}${secure ? "; Secure" : ""}`;
   const existing = res.getHeader("Set-Cookie");
   const cookies = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
@@ -405,12 +418,22 @@ export function serializeUpdate(update: any) {
 }
 
 export function publicTelegramError(error: unknown) {
-  const message = String((error as any)?.errorMessage || (error as any)?.message || "");
+  const details = error && typeof error === "object"
+    ? error as { errorMessage?: unknown; message?: unknown }
+    : {};
+  const message = String(details.errorMessage || details.message || "");
   if (message.includes("PHONE_NUMBER_INVALID")) return "Enter a valid Telegram phone number.";
-  if (message.includes("PHONE_CODE_INVALID")) return "That Telegram login code is incorrect.";
+  if (message.includes("PHONE_NUMBER_UNOCCUPIED")) {
+    return "This phone number is not registered with Telegram. Create an account in Telegram first, then sign in here.";
+  }
+  if (message.includes("PHONE_NUMBER_BANNED")) return "Telegram has restricted this phone number.";
+  if (message.includes("PHONE_CODE_EMPTY") || message.includes("PHONE_CODE_INVALID")) {
+    return "That Telegram login code is incorrect.";
+  }
   if (message.includes("PHONE_CODE_EXPIRED")) return "That Telegram login code expired. Request a new one.";
   if (message.includes("PASSWORD_HASH_INVALID")) return "That Telegram password is incorrect.";
   if (message.includes("SESSION_PASSWORD_NEEDED")) return "Enter your Telegram two-step verification password.";
+  if (message.includes("PHONE_CODE_FLOOD")) return "Too many login code attempts. Wait before trying again.";
   const flood = /FLOOD_WAIT_(\d+)/.exec(message);
   if (flood) return `Telegram asked you to wait ${flood[1]} seconds before trying again.`;
   return "Telegram could not complete that request. Please try again.";
