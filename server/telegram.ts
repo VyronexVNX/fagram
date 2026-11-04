@@ -62,18 +62,22 @@ export async function disconnectTelegramClient(client: any) {
 export function isSameOrigin(req: IncomingMessage) {
   const origin = req.headers.origin;
   const forwardedHost = req.headers["x-forwarded-host"];
-  const previewHost = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
-  const host = process.env.NODE_ENV === "production"
-    ? req.headers.host
-    : previewHost?.split(",")[0].trim() || req.headers.host;
-  if (typeof origin !== "string" || typeof host !== "string") return false;
+  const forwardedHosts = (Array.isArray(forwardedHost) ? forwardedHost : [forwardedHost])
+    .filter((value): value is string => typeof value === "string")
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim().toLowerCase());
+  const requestHost = req.headers.host?.trim().toLowerCase();
+  const hosts = process.env.NODE_ENV === "production"
+    ? requestHost ? [requestHost] : []
+    : [...(requestHost ? [requestHost] : []), ...forwardedHosts];
+  if (typeof origin !== "string" || hosts.length === 0) return false;
 
   try {
     const parsedOrigin = new URL(origin);
     const protocol = parsedOrigin.protocol;
     if (protocol !== "https:" && protocol !== "http:") return false;
     if (process.env.NODE_ENV === "production" && protocol !== "https:") return false;
-    return parsedOrigin.host.toLowerCase() === host.toLowerCase();
+    return hosts.includes(parsedOrigin.host.toLowerCase());
   } catch {
     return false;
   }

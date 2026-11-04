@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
-import { telegramDevApiPlugin } from "./server/telegram-vite-plugin";
+import { telegramDevApi } from "./vite.telegram-dev";
 
 const serverEnvironmentKeys = [
   "TELEGRAM_API_ID",
@@ -28,11 +28,7 @@ export default defineConfig(({ mode }) => {
         overlay: false,
       },
     },
-    plugins: [
-      react(),
-      mode === "development" && componentTagger(),
-      mode === "development" && telegramDevApiPlugin(),
-    ].filter(Boolean),
+    plugins: [react(), telegramDevApi(), mode === "development" && componentTagger()].filter(Boolean),
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

@@ -171,7 +171,7 @@ function base64ToBlob(value: string, mimeType: string) {
     for (let index = offset; index < end; index += 1) bytes[index - offset] = binary.charCodeAt(index);
     chunks.push(bytes);
   }
-  return new Blob(chunks, { type: mimeType || "application/octet-stream" });
+  return new Blob(chunks as BlobPart[], { type: mimeType || "application/octet-stream" });
 }
 
 async function fileToBase64(file: File) {
