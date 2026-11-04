@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { NewMessage } from "telegram/events";
+import { NewMessage } from "telegram/events/index.js";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   createTelegramClient,
@@ -10,8 +10,8 @@ import {
   serializeMessage,
   serializeUpdate,
   serializeUser,
-} from "../server/telegram";
-import { runTelegramAction } from "../server/telegram-actions";
+} from "../server/telegram.js";
+import { runTelegramAction } from "../server/telegram-actions.js";
 
 const server = createServer((_req, res) => {
   res.statusCode = 426;

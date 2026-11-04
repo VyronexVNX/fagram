@@ -3,8 +3,8 @@ import { Api } from "telegram";
 import {
   checkTelegramAuthRateLimit,
   type TelegramAuthRateLimitAction,
-} from "../server/telegram-rate-limit";
-import { computeCheck } from "telegram/Password";
+} from "../server/telegram-rate-limit.js";
+import { computeCheck } from "telegram/Password.js";
 import {
   clearPendingLoginCookie,
   clearTelegramCookies,
@@ -21,7 +21,7 @@ import {
   serializeUser,
   telegramErrorCode,
   type PendingTelegramLogin,
-} from "../server/telegram";
+} from "../server/telegram.js";
 
 type ApiRequest = IncomingMessage & { method?: string; body?: unknown };
 

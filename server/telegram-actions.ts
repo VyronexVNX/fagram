@@ -1,7 +1,7 @@
 import bigInt from "big-integer";
 import { Api } from "telegram";
-import { CustomFile } from "telegram/client/uploads";
-import { serializeDialog, serializeMessage, toInputPeer } from "./telegram";
+import { CustomFile } from "telegram/client/uploads.js";
+import { serializeDialog, serializeMessage, toInputPeer } from "./telegram.js";
 
 const MAX_TRANSFER_BYTES = 3 * 1024 * 1024;
 
