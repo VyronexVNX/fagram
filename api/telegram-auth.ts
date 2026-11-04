@@ -110,15 +110,26 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     try {
       client = await createTelegramClient(pending.session);
       try {
-        await client.invoke(new Api.auth.SignIn({
+        const authorization = await client.invoke(new Api.auth.SignIn({
           phoneNumber: pending.phone,
           phoneCodeHash: pending.phoneCodeHash,
           phoneCode: code,
         }));
+        if (authorization instanceof Api.auth.AuthorizationSignUpRequired) {
+          clearPendingLoginCookie(req, res);
+          return sendJson(res, 409, {
+            error: "This phone number is not registered with Telegram. Create an account in Telegram first, then sign in here.",
+          });
+        }
       } catch (error) {
         if (telegramErrorCode(error).includes("SESSION_PASSWORD_NEEDED")) {
+          const passwordInfo = await client.invoke(new Api.account.GetPassword());
           setPendingLogin(req, res, { ...pending, session: client.session.save() });
-          return sendJson(res, 200, { success: false, needsPassword: true });
+          return sendJson(res, 200, {
+            success: false,
+            needsPassword: true,
+            passwordHint: String(passwordInfo?.hint || ""),
+          });
         }
         throw error;
       }

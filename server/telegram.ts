@@ -414,12 +414,22 @@ export function serializeUpdate(update: any) {
 }
 
 export function publicTelegramError(error: unknown) {
-  const message = String((error as any)?.errorMessage || (error as any)?.message || "");
+  const details = error && typeof error === "object"
+    ? error as { errorMessage?: unknown; message?: unknown }
+    : {};
+  const message = String(details.errorMessage || details.message || "");
   if (message.includes("PHONE_NUMBER_INVALID")) return "Enter a valid Telegram phone number.";
-  if (message.includes("PHONE_CODE_INVALID")) return "That Telegram login code is incorrect.";
+  if (message.includes("PHONE_NUMBER_UNOCCUPIED")) {
+    return "This phone number is not registered with Telegram. Create an account in Telegram first, then sign in here.";
+  }
+  if (message.includes("PHONE_NUMBER_BANNED")) return "Telegram has restricted this phone number.";
+  if (message.includes("PHONE_CODE_EMPTY") || message.includes("PHONE_CODE_INVALID")) {
+    return "That Telegram login code is incorrect.";
+  }
   if (message.includes("PHONE_CODE_EXPIRED")) return "That Telegram login code expired. Request a new one.";
   if (message.includes("PASSWORD_HASH_INVALID")) return "That Telegram password is incorrect.";
   if (message.includes("SESSION_PASSWORD_NEEDED")) return "Enter your Telegram two-step verification password.";
+  if (message.includes("PHONE_CODE_FLOOD")) return "Too many login code attempts. Wait before trying again.";
   const flood = /FLOOD_WAIT_(\d+)/.exec(message);
   if (flood) return `Telegram asked you to wait ${flood[1]} seconds before trying again.`;
   return "Telegram could not complete that request. Please try again.";
