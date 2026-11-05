@@ -1,37 +1,34 @@
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { LogOut, Loader2, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Loader2 } from "lucide-react";
 import { FagramLogo } from "@/components/FagramLogo";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { BrowserPage } from "@/components/app/BrowserPage";
+import { CallOverlay } from "@/components/app/CallOverlay";
+import { CallsPage, type CallMode } from "@/components/app/CallsPage";
+import { ChatList } from "@/components/app/ChatList";
+import { MobileNavigation, NavigationRail, type AppSection } from "@/components/app/Navigation";
+import { ProfilePage } from "@/components/app/ProfilePage";
+import { SettingsPage } from "@/components/app/SettingsPage";
+import { StoriesPage } from "@/components/app/StoriesPage";
+import { WalletPage } from "@/components/app/WalletPage";
 import { ChatArea } from "@/components/chat/ChatArea";
 import { EmptyChat } from "@/components/chat/EmptyChat";
-import { AuthPage } from "@/components/auth/AuthPage";
-import { useTelegram } from "@/hooks/useTelegram";
-import { useDialogs } from "@/hooks/useDialogs";
 import { useChatMessages } from "@/hooks/useChatMessages";
 import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
+import { useDialogs } from "@/hooks/useDialogs";
+import { useTelegram } from "@/hooks/useTelegram";
 import type { DialogItem } from "@/lib/telegram/dialogs";
-
-function formatTime(d: Date | null): string {
-  if (!d) return "";
-  const now = new Date();
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (sameDay) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
-}
 
 const Index = () => {
   const { status, me, error, refresh, signOut } = useTelegram();
   const signedIn = status === "signed_in";
   const { dialogs, loading: dialogsLoading } = useDialogs(signedIn);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [activeSection, setActiveSection] = useState<AppSection>("messages");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [activeCall, setActiveCall] = useState<{ contact: DialogItem; mode: CallMode } | null>(null);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -39,11 +36,7 @@ const Index = () => {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const selected: DialogItem | undefined = useMemo(
-    () => dialogs.find((d) => d.id === selectedId),
-    [dialogs, selectedId]
-  );
-
+  const selected = useMemo(() => dialogs.find((dialog) => dialog.id === selectedId), [dialogs, selectedId]);
   const {
     messages,
     send,
@@ -57,26 +50,30 @@ const Index = () => {
     loadOlder,
     loadingMore,
     hasMore,
-    loading: msgsLoading,
+    loading: messagesLoading,
     peerTyping,
     notifyTyping,
-  } = useChatMessages(selected?.peer ?? null);
+  } = useChatMessages(activeSection === "messages" ? selected?.peer ?? null : null);
 
-  useDesktopNotifications({ enabled: signedIn, activePeerId: selectedId });
+  useDesktopNotifications({
+    enabled: signedIn && notificationsEnabled,
+    activePeerId: activeSection === "messages" ? selectedId : null,
+  });
+
+  function changeSection(section: AppSection) {
+    setActiveSection(section);
+    if (isMobile) setSelectedId(null);
+  }
 
   if (status === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="flex flex-col items-center gap-4"
-        >
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-4">
           <div className="relative">
-            <div className="absolute inset-0 gradient-primary rounded-full blur-xl opacity-40 animate-pulse" />
-            <Loader2 className="h-12 w-12 text-primary animate-spin relative" />
+            <div className="absolute inset-0 animate-pulse rounded-full opacity-40 gradient-primary blur-xl" />
+            <Loader2 className="relative size-12 animate-spin text-primary" aria-hidden="true" />
           </div>
-          <p className="text-muted-foreground font-medium">Connecting to Telegram…</p>
+          <p className="font-medium text-muted-foreground">Connecting to Telegram…</p>
         </motion.div>
       </div>
     );
@@ -85,132 +82,32 @@ const Index = () => {
   if (status === "error") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="glass-panel rounded-2xl p-6 max-w-sm text-center">
+        <div className="glass-panel max-w-sm rounded-2xl p-6 text-center">
           <FagramLogo size="lg" showGlow />
           <p className="mt-4 text-sm text-destructive">{error}</p>
-          <button
-            onClick={refresh}
-            className="mt-4 text-sm text-primary underline"
-          >
-            Retry
-          </button>
+          <button type="button" onClick={refresh} className="mt-4 text-sm text-primary underline">Retry</button>
         </div>
       </div>
     );
   }
 
-  if (!signedIn) {
-    return <AuthPage onSignedIn={refresh} backendNotice={error} />;
-  }
-
-  const filtered = dialogs.filter((d) =>
-    d.name.toLowerCase().includes(search.toLowerCase())
-  );
+  if (!signedIn) return <AuthPage onSignedIn={refresh} backendNotice={error} />;
 
   const currentUserId = String(me?.id ?? "");
-
-  const chatMessages = messages.map((m) => ({
-    ...m,
-    senderId: m.out ? currentUserId : m.senderId,
+  const chatMessages = messages.map((message) => ({
+    ...message,
+    senderId: message.out ? currentUserId : message.senderId,
   }));
-
-  const Sidebar = (
-    <div className="flex h-full flex-col bg-card border-r border-border">
-      <div className="flex items-center justify-between p-3 border-b border-border">
-        <h1 className="flex items-center">
-          <FagramLogo size="sm" />
-        </h1>
-        <div className="flex items-center gap-2">
-          {me && (
-            <span className="text-xs text-muted-foreground truncate max-w-[120px]">
-              {me.firstName || me.username}
-            </span>
-          )}
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={signOut}
-            className="p-1.5 rounded-full hover:bg-muted transition-colors"
-            title="Sign out of Telegram"
-          >
-            <LogOut className="h-4 w-4 text-muted-foreground" />
-          </motion.button>
-        </div>
-      </div>
-
-      <div className="px-3 py-2">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Search chats..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary h-9 text-sm"
-          />
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto scrollbar-hide">
-        {dialogsLoading && dialogs.length === 0 ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-5 w-5 text-primary animate-spin" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center px-4">
-            <p className="text-muted-foreground text-xs">
-              {search ? "No chats found" : "No conversations yet"}
-            </p>
-          </div>
-        ) : (
-          filtered.map((chat) => (
-            <div
-              key={chat.id}
-              onClick={() => setSelectedId(chat.id)}
-              className={`flex items-center gap-2.5 p-2.5 mx-2 rounded-xl cursor-pointer transition-all duration-200 ${
-                selectedId === chat.id
-                  ? "bg-primary/10 border border-primary/20"
-                  : "hover:bg-muted/50"
-              }`}
-            >
-              <div className="relative">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src={chat.avatarUrl} />
-                  <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
-                    {chat.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                {chat.isOnline && (
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-fagram-online border-2 border-card" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm text-foreground truncate">
-                    {chat.name}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {formatTime(chat.lastMessageDate)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between mt-0.5">
-                  <span className="text-xs text-muted-foreground truncate">
-                    {chat.lastMessage}
-                  </span>
-                  {chat.unreadCount > 0 && (
-                    <Badge className="gradient-primary text-primary-foreground text-[10px] h-4 min-w-4 flex items-center justify-center rounded-full border-0">
-                      {chat.unreadCount}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+  const sidebar = (
+    <ChatList
+      dialogs={dialogs}
+      loading={dialogsLoading}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+      user={me}
+    />
   );
-
-  const ChatPane = selected ? (
+  const chatPane = selected ? (
     <ChatArea
       key={selected.id}
       chatName={selected.name}
@@ -234,38 +131,53 @@ const Index = () => {
       hasMore={hasMore}
       onBack={() => setSelectedId(null)}
       showBackButton={isMobile}
-      loading={msgsLoading}
+      loading={messagesLoading}
     />
   ) : (
     <EmptyChat />
   );
 
-  if (isMobile) {
-    return (
-      <div className="h-screen bg-background">
-        {selected ? ChatPane : Sidebar}
-      </div>
-    );
+  function renderSection() {
+    switch (activeSection) {
+      case "stories":
+        return <StoriesPage />;
+      case "calls":
+        return <CallsPage dialogs={dialogs} onStartCall={(contact, mode) => setActiveCall({ contact, mode })} />;
+      case "wallet":
+        return <WalletPage />;
+      case "browser":
+        return <BrowserPage />;
+      case "profile":
+        return <ProfilePage user={me || {}} />;
+      case "settings":
+        return (
+          <SettingsPage
+            notificationsEnabled={notificationsEnabled}
+            onNotificationsChange={setNotificationsEnabled}
+            onSignOut={signOut}
+          />
+        );
+      case "messages":
+      default:
+        return isMobile ? (selected ? chatPane : sidebar) : (
+          <div className="flex h-full min-h-0 w-full">
+            <div className="h-full w-80 shrink-0 xl:w-[360px]">{sidebar}</div>
+            <div className="min-w-0 flex-1">{chatPane}</div>
+          </div>
+        );
+    }
   }
 
   return (
-    <div className="flex h-screen bg-background">
-      <motion.div
-        initial={{ x: -100, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
-        className="w-80 xl:w-96 flex-shrink-0"
-      >
-        {Sidebar}
-      </motion.div>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.4, delay: 0.2 }}
-        className="flex-1"
-      >
-        {ChatPane}
-      </motion.div>
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground">
+      {!isMobile && <NavigationRail activeSection={activeSection} onSectionChange={changeSection} user={me} />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="min-h-0 flex-1">{renderSection()}</main>
+        {isMobile && (activeSection !== "messages" || !selected) && (
+          <MobileNavigation activeSection={activeSection} onSectionChange={changeSection} />
+        )}
+      </div>
+      {activeCall && <CallOverlay contact={activeCall.contact} mode={activeCall.mode} onEnd={() => setActiveCall(null)} />}
     </div>
   );
 };

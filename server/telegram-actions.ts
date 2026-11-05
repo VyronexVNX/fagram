@@ -1,4 +1,5 @@
 import bigInt from "big-integer";
+import { randomBytes } from "node:crypto";
 import { Api } from "telegram";
 import { CustomFile } from "telegram/client/uploads.js";
 import { serializeDialog, serializeMessage, toInputPeer } from "./telegram.js";
@@ -25,6 +26,28 @@ function safeMessageIds(value: unknown) {
     throw new Error("Select between 1 and 100 Telegram messages.");
   }
   return value.map(safeMessageId);
+}
+
+type TelegramRecord = Record<string, unknown>;
+
+type StoryPeerDetails = {
+  peer: {
+    type: "user" | "group" | "channel";
+    id: string;
+    accessHash?: string;
+    self?: boolean;
+  };
+  name: string;
+  username?: string;
+};
+
+function asRecord(value: unknown): TelegramRecord {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as TelegramRecord : {};
+}
+
+function asRecordArray(value: unknown): TelegramRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is TelegramRecord => Boolean(entry) && typeof entry === "object" && !Array.isArray(entry));
 }
 
 function mediaBytes(base64Value: unknown) {
@@ -329,6 +352,136 @@ export async function runTelegramAction(client: any, action: string, payload: an
     case "markRead":
       await client.markAsRead(requirePeer(payload.peer), Number(payload.maxId) > 0 ? safeMessageId(payload.maxId) : undefined);
       return { success: true };
+
+    case "listStories": {
+      const result = asRecord(await client.invoke(new Api.stories.GetAllStories({})));
+      const users = asRecordArray(result.users);
+      const chats = asRecordArray(result.chats);
+      const groups = asRecordArray(result.peerStories).flatMap((peerStories) => {
+        const peer = asRecord(peerStories.peer);
+        const peerClass = String(peer.className || "");
+        let details: StoryPeerDetails | null = null;
+
+        if (peerClass === "PeerUser" || peer.userId != null) {
+          const user = users.find((candidate) => String(candidate.id) === String(peer.userId));
+          if (user) {
+            const username = typeof user.username === "string" ? user.username : undefined;
+            const name = `${String(user.firstName || "")} ${String(user.lastName || "")}`.trim() || username || "Telegram user";
+            details = {
+              peer: { type: "user", id: String(user.id), accessHash: String(user.accessHash || ""), self: Boolean(user.self) },
+              name,
+              username,
+            };
+          }
+        } else if (peerClass === "PeerChannel" || peer.channelId != null) {
+          const chat = chats.find((candidate) => String(candidate.id) === String(peer.channelId));
+          if (chat) {
+            const username = typeof chat.username === "string" ? chat.username : undefined;
+            details = {
+              peer: { type: "channel", id: String(chat.id), accessHash: String(chat.accessHash || "") },
+              name: String(chat.title || username || "Telegram channel"),
+              username,
+            };
+          }
+        } else if (peerClass === "PeerChat" || peer.chatId != null) {
+          const chat = chats.find((candidate) => String(candidate.id) === String(peer.chatId));
+          if (chat) {
+            details = { peer: { type: "group", id: String(chat.id) }, name: String(chat.title || "Telegram group") };
+          }
+        }
+
+        if (!details) return [];
+        const maxReadId = Number(peerStories.maxReadId || 0);
+        const stories = asRecordArray(peerStories.stories)
+          .filter((story) => Number.isSafeInteger(Number(story.id)) && Number(story.id) > 0)
+          .map((story) => {
+            const media = asRecord(story.media);
+            const document = asRecord(media.document);
+            const attributes = asRecordArray(document.attributes);
+            const mimeType = typeof document.mimeType === "string" ? document.mimeType : "";
+            const isVideo = attributes.some((attribute) => attribute.className === "DocumentAttributeVideo") || mimeType.startsWith("video/");
+            const isPhoto = Boolean(media.photo) || mimeType.startsWith("image/");
+            return {
+              id: Number(story.id),
+              caption: String(story.caption || ""),
+              date: Number(story.date || 0) * 1000,
+              expiresAt: Number(story.expireDate || 0) * 1000,
+              isRead: Number(story.id) <= maxReadId,
+              mediaKind: isVideo ? "video" : isPhoto ? "photo" : "other",
+              mediaMime: mimeType || (media.photo ? "image/jpeg" : "application/octet-stream"),
+            };
+          });
+        return [{
+          peer: details.peer,
+          name: details.name,
+          username: details.username,
+          isOwn: Boolean(details.peer.self),
+          hasUnread: stories.some((story) => !story.isRead),
+          stories,
+        }];
+      });
+      return {
+        count: Number(result.count || 0),
+        state: String(result.state || ""),
+        hasMore: Boolean(result.hasMore),
+        groups,
+      };
+    }
+
+    case "downloadStoryMedia": {
+      const peer = requirePeer(payload.peer);
+      const storyId = safeMessageId(payload.storyId);
+      const result = asRecord(await client.invoke(new Api.stories.GetStoriesByID({ peer, id: [storyId] })));
+      const story = asRecordArray(result.stories).find((item) => Number(item.id) === storyId);
+      if (!story || !story.media) return null;
+      const media = asRecord(story.media);
+      const downloaded = await client.downloadMedia(story.media, {});
+      if (!downloaded) return null;
+      const buffer = Buffer.isBuffer(downloaded)
+        ? downloaded
+        : typeof downloaded === "string"
+          ? Buffer.from(downloaded)
+          : downloaded instanceof Uint8Array
+            ? Buffer.from(downloaded)
+            : null;
+      if (!buffer) throw new Error("Telegram returned story media in an unsupported format.");
+      if (buffer.length > MAX_TRANSFER_BYTES) throw new Error("Story media larger than 3 MB cannot be previewed here.");
+      const document = asRecord(media.document);
+      const mimeType = typeof document.mimeType === "string" ? document.mimeType : media.photo ? "image/jpeg" : "application/octet-stream";
+      return { base64: buffer.toString("base64"), mimeType };
+    }
+
+    case "markStoriesRead": {
+      await client.invoke(new Api.stories.ReadStories({
+        peer: requirePeer(payload.peer),
+        maxId: safeMessageId(payload.maxId),
+      }));
+      return { success: true };
+    }
+
+    case "sendStory": {
+      const buffer = mediaBytes(payload.base64);
+      const mimeType = String(payload.mimeType || "").slice(0, 128).toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+        throw new Error("Choose a JPEG, PNG, or WebP photo for your Telegram story.");
+      }
+      const caption = String(payload.caption || "").trim();
+      if (caption.length > 1024) throw new Error("Story captions must be 1,024 characters or shorter.");
+      const file = new CustomFile(safeFilename(payload.fileName || "story-photo"), buffer.length, "", buffer);
+      const uploaded = await client.uploadFile({ file });
+      const privacy = payload.privacy === "everyone"
+        ? [new Api.InputPrivacyValueAllowAll()]
+        : [new Api.InputPrivacyValueAllowContacts()];
+      await client.invoke(new Api.stories.SendStory({
+        peer: new Api.InputPeerSelf(),
+        media: new Api.InputMediaUploadedPhoto({ file: uploaded }),
+        caption: caption || undefined,
+        privacyRules: privacy,
+        randomId: bigInt(randomBytes(8).readBigUInt64LE().toString()),
+        period: 86400,
+      }));
+      return { success: true };
+    }
 
     default:
       throw new Error("That Telegram action is not supported.");
