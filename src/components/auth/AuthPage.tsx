@@ -1,5 +1,8 @@
 import { motion } from "framer-motion";
+import { Moon, Sun } from "lucide-react";
 import { FagramLogo } from "@/components/FagramLogo";
+import { Button } from "@/components/ui/button";
+import { useAppTheme } from "@/components/app/ThemeProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PhoneLoginFlow } from "./PhoneLoginFlow";
 
@@ -10,9 +13,25 @@ export function AuthPage({
   onSignedIn: () => void;
   backendNotice?: string | null;
 }) {
+  const { resolvedTheme, setTheme } = useAppTheme();
+  const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md">
+        <div className="mb-2 flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Switch to ${nextTheme} theme`}
+            title={`Switch to ${nextTheme} theme`}
+            aria-pressed={resolvedTheme === "dark"}
+            onClick={() => setTheme(nextTheme)}
+          >
+            {resolvedTheme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </Button>
+        </div>
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}

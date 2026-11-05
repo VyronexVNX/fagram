@@ -1,0 +1,141 @@
+import {
+  CircleDot,
+  Globe2,
+  MessageSquare,
+  Phone,
+  Settings2,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+
+export type AppSection = "messages" | "stories" | "calls" | "wallet" | "browser" | "profile" | "settings";
+
+type NavigationItem = {
+  id: AppSection;
+  label: string;
+  icon: LucideIcon;
+};
+
+const navigationItems: NavigationItem[] = [
+  { id: "messages", label: "Chats", icon: MessageSquare },
+  { id: "stories", label: "Status", icon: CircleDot },
+  { id: "calls", label: "Calls", icon: Phone },
+  { id: "wallet", label: "Wallet", icon: Wallet },
+  { id: "browser", label: "Browser", icon: Globe2 },
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "settings", label: "Settings", icon: Settings2 },
+];
+
+function userInitials(user?: { firstName?: string; lastName?: string; username?: string } | null) {
+  const initials = `${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`;
+  return initials.toUpperCase() || user?.username?.[0]?.toUpperCase() || "F";
+}
+
+function NavButton({
+  item,
+  active,
+  onClick,
+  compact = false,
+}: {
+  item: NavigationItem;
+  active: boolean;
+  onClick: () => void;
+  compact?: boolean;
+}) {
+  const Icon = item.icon;
+
+  return (
+    <Button
+      type="button"
+      variant={active ? "secondary" : "ghost"}
+      size={compact ? "sm" : "icon"}
+      className={compact ? "h-auto min-w-0 flex-col gap-1 rounded-xl px-1 py-2 text-[9px]" : "relative"}
+      aria-label={item.label}
+      aria-current={active ? "page" : undefined}
+      title={compact ? undefined : item.label}
+      onClick={onClick}
+    >
+      <Icon aria-hidden="true" />
+      {compact ? <span className="truncate leading-none">{item.label}</span> : <span className="sr-only">{item.label}</span>}
+    </Button>
+  );
+}
+
+export function NavigationRail({
+  activeSection,
+  onSectionChange,
+  user,
+}: {
+  activeSection: AppSection;
+  onSectionChange: (section: AppSection) => void;
+  user?: { firstName?: string; lastName?: string; username?: string } | null;
+}) {
+  return (
+    <aside className="hidden h-full w-[68px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar px-2 py-3 text-sidebar-foreground md:flex">
+      <Button
+        type="button"
+        variant="default"
+        size="icon"
+        className="rounded-2xl shadow-sm"
+        aria-label="Open chats"
+        onClick={() => onSectionChange("messages")}
+      >
+        <MessageSquare aria-hidden="true" />
+      </Button>
+      <nav className="mt-6 flex flex-1 flex-col items-center gap-2" aria-label="Main navigation">
+        {navigationItems.map((item) => (
+          <NavButton
+            key={item.id}
+            item={item}
+            active={activeSection === item.id}
+            onClick={() => onSectionChange(item.id)}
+          />
+        ))}
+      </nav>
+      <Button
+        type="button"
+        variant={activeSection === "profile" ? "secondary" : "ghost"}
+        size="icon"
+        className="rounded-full p-0"
+        aria-label="Open profile"
+        aria-current={activeSection === "profile" ? "page" : undefined}
+        title="Profile"
+        onClick={() => onSectionChange("profile")}
+      >
+        <Avatar className="size-9">
+          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+            {userInitials(user)}
+          </AvatarFallback>
+        </Avatar>
+      </Button>
+    </aside>
+  );
+}
+
+export function MobileNavigation({
+  activeSection,
+  onSectionChange,
+}: {
+  activeSection: AppSection;
+  onSectionChange: (section: AppSection) => void;
+}) {
+  return (
+    <nav
+      className="grid shrink-0 grid-cols-7 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] pt-1 md:hidden"
+      aria-label="Main navigation"
+    >
+      {navigationItems.map((item) => (
+        <NavButton
+          key={item.id}
+          item={item}
+          active={activeSection === item.id}
+          compact
+          onClick={() => onSectionChange(item.id)}
+        />
+      ))}
+    </nav>
+  );
+}
