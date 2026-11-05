@@ -6,8 +6,6 @@ interface FagramLogoProps {
   showGlow?: boolean;
 }
 
-const lightLogoUrl = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/file_00000000120c81f497547b44c9400327-VBDhS1KzhSom8MrfEiLhCHpKXyxFSa.png";
-
 const sizes = {
   sm: "h-8 w-24",
   md: "h-14 w-[168px]",
@@ -24,14 +22,11 @@ export function FagramLogo({ size = "md", className, showGlow = false }: FagramL
         />
       )}
       <img
-        src={lightLogoUrl}
+        src="/fagram-logo.png"
         alt="Fagram"
-        width={2152}
+        width={2172}
         height={724}
         decoding="async"
-        onError={(event) => {
-          event.currentTarget.src = "/fagram-logo.png";
-        }}
         className="h-full w-full rounded-lg object-contain"
       />
     </span>
