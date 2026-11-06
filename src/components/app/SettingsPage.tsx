@@ -1,23 +1,96 @@
-import { Bell, Laptop2, LogOut, Moon, Palette, ShieldCheck, Sun } from "lucide-react";
+import { useState } from "react";
+import { Bell, Laptop2, LoaderCircle, LogOut, Moon, Palette, RefreshCw, ShieldCheck, Sun } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import type { ConnectionState } from "@/lib/telegram/client";
 import { useAppTheme, type ThemeChoice } from "./ThemeProvider";
+
+type TelegramAccount = {
+  id?: string | number;
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+};
+
+type SessionActionResult = { success: boolean; error?: string };
 
 export function SettingsPage({
   notificationsEnabled,
   onNotificationsChange,
   onSignOut,
   preview = false,
+  account,
+  connection = "disconnected",
+  onRefresh,
 }: {
   notificationsEnabled: boolean;
   onNotificationsChange: (enabled: boolean) => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<SessionActionResult> | void;
   preview?: boolean;
+  account?: TelegramAccount | null;
+  connection?: ConnectionState;
+  onRefresh?: () => Promise<SessionActionResult>;
 }) {
   const { theme, setTheme } = useAppTheme();
+  const [refreshing, setRefreshing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
+  const displayName = [account?.firstName, account?.lastName].filter(Boolean).join(" ") || account?.username || "Telegram account";
+  const connectionLabel: Record<ConnectionState, string> = {
+    connecting: "Connecting",
+    connected: "Connected",
+    reconnecting: "Reconnecting",
+    disconnected: "Disconnected",
+    error: "Connection issue",
+  };
+
+  async function refreshSession() {
+    if (!onRefresh || refreshing) return;
+    setRefreshing(true);
+    try {
+      const result = await onRefresh();
+      if (result.success) toast.success("Telegram session verified.");
+      else toast.error(result.error || "Could not verify the Telegram session.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not verify the Telegram session.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function signOutSession() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const result = await onSignOut();
+      if (result && !result.success) {
+        toast.error(result.error || "Could not sign out of Telegram.");
+        return;
+      }
+      toast.success("Signed out of Telegram.");
+      setSignOutDialogOpen(false);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not sign out of Telegram.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <div className="scrollbar-hide h-full min-h-0 overflow-y-auto">
@@ -94,10 +167,10 @@ export function SettingsPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldCheck aria-hidden="true" />
-              Session and security
+              Telegram account session
             </CardTitle>
             <CardDescription>
-              {preview ? "Account security controls appear after Telegram sign-in." : "Your Telegram session is held in a secure, HttpOnly cookie."}
+              {preview ? "Account security controls appear after Telegram sign-in." : "Manage the Telegram account connected in this browser."}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -107,19 +180,72 @@ export function SettingsPage({
               </div>
             ) : (
               <>
-                <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-                  Fagram does not store your Telegram password. Signing out ends this Fagram session and does not delete your Telegram account.
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/50 p-4">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary" aria-hidden="true">
+                    {(account?.firstName?.[0] || account?.username?.[0] || "T").toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{displayName}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {account?.username ? `@${account.username.replace(/^@/, "")}` : "No public username"}
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="shrink-0">Telegram</Badge>
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Live connection</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Telegram message updates for this account.</p>
+                  </div>
+                  <Badge
+                    variant={connection === "error" ? "destructive" : "outline"}
+                    className={connection === "connected" ? "border-primary/30 text-primary" : "shrink-0"}
+                  >
+                    {connectionLabel[connection]}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Telegram ID</p>
+                    <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{account?.id || "Unavailable"}</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={refreshSession} disabled={!onRefresh || refreshing}>
+                    {refreshing ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+                    Verify session
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Your Telegram password is not stored in Fagram. Signing out disconnects this browser only; it does not delete your Telegram account.
+                </p>
                 <Separator />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-medium">Sign out of Fagram</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Disconnect this browser session from Telegram.</p>
+                    <p className="text-sm font-medium">End this session</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Sign out of Telegram on this browser.</p>
                   </div>
-                  <Button type="button" variant="outline" onClick={onSignOut}>
-                    <LogOut aria-hidden="true" />
-                    Sign out
-                  </Button>
+                  <AlertDialog open={signOutDialogOpen} onOpenChange={setSignOutDialogOpen}>
+                    <AlertDialogTrigger asChild>
+                      <Button type="button" variant="destructive" disabled={signingOut}>
+                        <LogOut aria-hidden="true" />
+                        Sign out
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Sign out of Telegram?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This ends the Telegram session in this browser. Your Telegram account and other devices will not be affected.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={signingOut}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={(event) => { event.preventDefault(); void signOutSession(); }} disabled={signingOut}>
+                          {signingOut ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <LogOut aria-hidden="true" />}
+                          Sign out of this session
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </>
             )}
