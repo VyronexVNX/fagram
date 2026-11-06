@@ -52,7 +52,7 @@ function NavButton({
       type="button"
       variant={active ? "secondary" : "ghost"}
       size={compact ? "sm" : "icon"}
-      className={compact ? "h-auto min-w-0 flex-col gap-1 rounded-xl px-1 py-2 text-[9px]" : "relative"}
+      className={compact ? "min-h-12 h-auto min-w-0 flex-col gap-1 rounded-xl px-1 py-2 text-[10px]" : "relative"}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
       title={compact ? undefined : item.label}
@@ -122,20 +122,36 @@ export function MobileNavigation({
   activeSection: AppSection;
   onSectionChange: (section: AppSection) => void;
 }) {
+  const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories");
+  const secondaryItems = navigationItems.filter((item) => item.id === "messages" || item.id === "stories");
+
   return (
     <nav
-      className="grid shrink-0 grid-cols-7 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] pt-1 md:hidden"
+      className="shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] pt-1 md:hidden"
       aria-label="Main navigation"
     >
-      {navigationItems.map((item) => (
-        <NavButton
-          key={item.id}
-          item={item}
-          active={activeSection === item.id}
-          compact
-          onClick={() => onSectionChange(item.id)}
-        />
-      ))}
+      <div className="grid grid-cols-5 gap-1 px-1">
+        {primaryItems.map((item) => (
+          <NavButton
+            key={item.id}
+            item={item}
+            active={activeSection === item.id}
+            compact
+            onClick={() => onSectionChange(item.id)}
+          />
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-2 gap-1 border-t border-border/70 px-1 pt-1">
+        {secondaryItems.map((item) => (
+          <NavButton
+            key={item.id}
+            item={item}
+            active={activeSection === item.id}
+            compact
+            onClick={() => onSectionChange(item.id)}
+          />
+        ))}
+      </div>
     </nav>
   );
 }
