@@ -10,10 +10,12 @@ export function SettingsPage({
   notificationsEnabled,
   onNotificationsChange,
   onSignOut,
+  preview = false,
 }: {
   notificationsEnabled: boolean;
   onNotificationsChange: (enabled: boolean) => void;
   onSignOut: () => void;
+  preview?: boolean;
 }) {
   const { theme, setTheme } = useAppTheme();
 
@@ -23,7 +25,9 @@ export function SettingsPage({
         <header>
           <p className="text-sm font-medium text-primary">Preferences</p>
           <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Settings</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Tune the Fagram experience on this device.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {preview ? "Try the appearance and notification controls in this local preview." : "Tune the Fagram experience on this device."}
+          </p>
         </header>
 
         <Card className="rounded-3xl border-border/70 shadow-sm">
@@ -92,23 +96,33 @@ export function SettingsPage({
               <ShieldCheck aria-hidden="true" />
               Session and security
             </CardTitle>
-            <CardDescription>Your Telegram session is held in a secure, HttpOnly cookie.</CardDescription>
+            <CardDescription>
+              {preview ? "Account security controls appear after Telegram sign-in." : "Your Telegram session is held in a secure, HttpOnly cookie."}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-              Fagram does not store your Telegram password. Signing out ends this Fagram session and does not delete your Telegram account.
-            </div>
-            <Separator />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Sign out of Fagram</p>
-                <p className="mt-1 text-xs text-muted-foreground">Disconnect this browser session from Telegram.</p>
+            {preview ? (
+              <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
+                This preview is not connected to Telegram. Session details and sign-out controls are unavailable here.
               </div>
-              <Button type="button" variant="outline" onClick={onSignOut}>
-                <LogOut aria-hidden="true" />
-                Sign out
-              </Button>
-            </div>
+            ) : (
+              <>
+                <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
+                  Fagram does not store your Telegram password. Signing out ends this Fagram session and does not delete your Telegram account.
+                </div>
+                <Separator />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Sign out of Fagram</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Disconnect this browser session from Telegram.</p>
+                  </div>
+                  <Button type="button" variant="outline" onClick={onSignOut}>
+                    <LogOut aria-hidden="true" />
+                    Sign out
+                  </Button>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

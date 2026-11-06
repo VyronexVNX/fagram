@@ -4,6 +4,7 @@ import { FagramLogo } from "@/components/FagramLogo";
 import { Button } from "@/components/ui/button";
 import { useAppTheme } from "@/components/app/ThemeProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Link } from "react-router-dom";
 import { PhoneLoginFlow } from "./PhoneLoginFlow";
 
 export function AuthPage({
@@ -59,6 +60,13 @@ export function AuthPage({
             </Alert>
           )}
           <PhoneLoginFlow onSignedIn={onSignedIn} />
+          <div className="mt-5 border-t border-border pt-5 text-center">
+            <p className="text-sm font-medium">Want to look around first?</p>
+            <Button asChild variant="outline" className="mt-3 w-full">
+              <Link to="/preview">Explore the app preview</Link>
+            </Button>
+            <p className="mt-2 text-xs text-muted-foreground">Sample interface only; no Telegram account is needed.</p>
+          </div>
         </motion.div>
 
         <motion.p
