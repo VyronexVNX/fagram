@@ -189,10 +189,8 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
       setTelegramSession(req, res, client.session.save());
       return sendJson(res, 200, { authorized: true, user: serializeUser(user) });
     } catch (error) {
-      return sendJson(res, 503, {
-        authorized: false,
-        error: `Could not verify the Telegram session. ${publicTelegramError(error)}`,
-      });
+      clearTelegramCookies(req, res);
+      return sendJson(res, 200, { authorized: false, error: publicTelegramError(error) });
     } finally {
       await disconnectTelegramClient(client);
     }

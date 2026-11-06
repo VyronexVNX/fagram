@@ -1,9 +1,5 @@
 # Fagram Roadmap
 
-## Current request — Telegram account session settings
-- [ ] Show the signed-in Telegram account and current Fagram session status
-- [ ] Let the user confirm and sign out of the active Telegram session
-
 ## In progress — full Telegram feature set (this batch)
 - [ ] Replies (send + render + jump to original)
 - [ ] Edit own text messages (live edit updates)

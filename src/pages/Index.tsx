@@ -21,7 +21,7 @@ import { useTelegram } from "@/hooks/useTelegram";
 import type { DialogItem } from "@/lib/telegram/dialogs";
 
 const Index = () => {
-  const { status, me, error, refresh, signOut, connection } = useTelegram();
+  const { status, me, error, refresh, signOut } = useTelegram();
   const signedIn = status === "signed_in";
   const { dialogs, loading: dialogsLoading } = useDialogs(signedIn);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -155,9 +155,6 @@ const Index = () => {
             notificationsEnabled={notificationsEnabled}
             onNotificationsChange={setNotificationsEnabled}
             onSignOut={signOut}
-            account={me}
-            connection={connection}
-            onRefresh={refresh}
           />
         );
       case "messages":
