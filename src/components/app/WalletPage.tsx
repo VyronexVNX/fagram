@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUpFromLine, Check, Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -81,7 +82,12 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "The wallet request could not be completed.";
 }
 
-export function WalletPage() {
+export function WalletPage({ preview = false }: { preview?: boolean } = {}) {
+  if (preview) return <WalletPreview />;
+  return <ConnectedWalletPage />;
+}
+
+function ConnectedWalletPage() {
   const queryClient = useQueryClient();
   const [sendOpen, setSendOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -422,6 +428,81 @@ export function WalletPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function WalletPreview() {
+  return (
+    <div className="scrollbar-hide h-full min-h-0 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 pb-8 sm:p-8">
+        <header>
+          <p className="text-sm font-medium text-primary">Self-custody</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Wallet</h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Preview the wallet layout. In the signed-in app, connect an EVM wallet to see its native asset balance and network.
+          </p>
+        </header>
+
+        <Alert className="border-primary/20 bg-primary/5">
+          <ShieldCheck aria-hidden="true" />
+          <AlertTitle>Illustrative preview only</AlertTitle>
+          <AlertDescription>This sample balance is not real. The preview will not connect to a wallet or request a transaction.</AlertDescription>
+        </Alert>
+
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fagram-primary to-fagram-secondary p-6 text-primary-foreground shadow-lg sm:p-8" aria-label="Illustrative wallet balance">
+          <div className="pointer-events-none absolute -right-12 -top-16 size-56 rounded-full border border-white/15" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-4 -top-8 size-36 rounded-full border border-white/15" aria-hidden="true" />
+          <div className="relative flex flex-wrap items-start justify-between gap-5">
+            <div>
+              <p className="text-sm font-medium text-white/80">Sample native balance</p>
+              <p className="mt-3 font-display text-4xl font-semibold tracking-tight">0.42 ETH</p>
+              <p className="mt-2 text-sm text-white/80">Base · illustrative data</p>
+            </div>
+            <Badge variant="outline" className="border-white/30 bg-white/10 text-white">Demo value</Badge>
+          </div>
+          <div className="relative mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm">
+            <div className="min-w-0">
+              <p className="text-xs text-white/70">Wallet address</p>
+              <code className="mt-1 block truncate text-sm font-medium">Connect a wallet to view</code>
+            </div>
+            <Badge variant="secondary">Not connected</Badge>
+          </div>
+        </section>
+
+        <section className="grid gap-4 sm:grid-cols-2" aria-label="Wallet actions preview">
+          <Card className="rounded-3xl border-border/70 shadow-sm">
+            <CardHeader>
+              <div className="mb-2 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <ArrowUpFromLine aria-hidden="true" />
+              </div>
+              <CardTitle className="text-lg">Send</CardTitle>
+              <CardDescription>Send a native asset on the wallet&apos;s active EVM network.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button type="button" className="w-full" disabled>
+                <ArrowUpFromLine aria-hidden="true" />
+                Send funds
+              </Button>
+            </CardContent>
+          </Card>
+          <Card className="rounded-3xl border-border/70 shadow-sm">
+            <CardHeader>
+              <div className="mb-2 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <ArrowDownToLine aria-hidden="true" />
+              </div>
+              <CardTitle className="text-lg">Receive</CardTitle>
+              <CardDescription>Share your public address to receive funds on the active network.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button type="button" variant="outline" className="w-full" disabled>
+                <ArrowDownToLine aria-hidden="true" />
+                Show address
+              </Button>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
     </div>
   );
 }
