@@ -1,11 +1,19 @@
 import { motion } from "framer-motion";
-import { Moon, Sun } from "lucide-react";
+import { Globe2, Moon, Phone, Settings2, Sun, UserRound, Wallet } from "lucide-react";
 import { FagramLogo } from "@/components/FagramLogo";
 import { Button } from "@/components/ui/button";
 import { useAppTheme } from "@/components/app/ThemeProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { PhoneLoginFlow } from "./PhoneLoginFlow";
+
+const mobileFeatureHighlights = [
+  { label: "Voice/video calls", icon: Phone },
+  { label: "User profile", icon: UserRound },
+  { label: "Settings", icon: Settings2 },
+  { label: "Wallet", icon: Wallet },
+  { label: "Browser", icon: Globe2 },
+];
 
 export function AuthPage({
   onSignedIn,
@@ -18,7 +26,7 @@ export function AuthPage({
   const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-screen flex items-start justify-center bg-background p-4 py-6 md:items-center">
       <div className="w-full max-w-md">
         <div className="mb-2 flex justify-end">
           <Button
@@ -47,6 +55,35 @@ export function AuthPage({
           </p>
         </motion.div>
 
+        <section aria-labelledby="mobile-feature-highlights" className="mb-4 md:hidden">
+          <div className="glass-panel rounded-2xl p-4 shadow-sm">
+            <div className="mb-3">
+              <h2 id="mobile-feature-highlights" className="text-sm font-semibold">Explore app features</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Preview the new areas without signing in.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {mobileFeatureHighlights.map((feature) => {
+                const Icon = feature.icon;
+
+                return (
+                  <Button
+                    key={feature.label}
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-10 justify-start gap-2 rounded-xl px-2 text-xs"
+                  >
+                    <Link to="/preview">
+                      <Icon aria-hidden="true" data-icon="inline-start" />
+                      {feature.label}
+                    </Link>
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -60,7 +97,7 @@ export function AuthPage({
             </Alert>
           )}
           <PhoneLoginFlow onSignedIn={onSignedIn} />
-          <div className="mt-5 border-t border-border pt-5 text-center">
+          <div className="mt-5 hidden border-t border-border pt-5 text-center md:block">
             <p className="text-sm font-medium">Want to look around first?</p>
             <Button asChild variant="outline" className="mt-3 w-full">
               <Link to="/preview">Explore the app preview</Link>

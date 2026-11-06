@@ -1,5 +1,19 @@
 import { useState } from "react";
-import { CircleDot, LockKeyhole, MessageSquare, Moon, ShieldCheck, Sun } from "lucide-react";
+import {
+  CircleDot,
+  Globe2,
+  LayoutGrid,
+  LockKeyhole,
+  MessageSquare,
+  Moon,
+  Phone,
+  Settings2,
+  ShieldCheck,
+  Sun,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { FagramLogo } from "@/components/FagramLogo";
 import { BrowserPage } from "@/components/app/BrowserPage";
@@ -58,8 +72,90 @@ function PrivateSectionNotice({ section }: { section: "messages" | "stories" }) 
   );
 }
 
+type PreviewFeature = {
+  section: AppSection;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+};
+
+const mobilePreviewFeatures: PreviewFeature[] = [
+  {
+    section: "calls",
+    label: "Voice & video calls",
+    description: "Try the simulated phone and video call controls.",
+    icon: Phone,
+  },
+  {
+    section: "profile",
+    label: "User profile",
+    description: "See a sample profile and account details.",
+    icon: UserRound,
+  },
+  {
+    section: "settings",
+    label: "Settings",
+    description: "Explore appearance and notification controls.",
+    icon: Settings2,
+  },
+  {
+    section: "wallet",
+    label: "Wallet",
+    description: "Preview the wallet interface; actions stay disabled.",
+    icon: Wallet,
+  },
+  {
+    section: "browser",
+    label: "Browser",
+    description: "Explore the in-app browser preview.",
+    icon: Globe2,
+  },
+];
+
+function MobileFeatureOverview({ onOpen }: { onOpen: (section: AppSection) => void }) {
+  return (
+    <div className="h-full min-h-0 overflow-y-auto p-4 sm:p-6">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs font-medium uppercase tracking-wide text-primary">Explore Fagram</p>
+          <h1 className="text-xl font-semibold tracking-tight">Preview the latest features</h1>
+          <p className="text-sm text-muted-foreground">Choose an area to explore on your phone.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {mobilePreviewFeatures.map((feature) => {
+            const Icon = feature.icon;
+
+            return (
+              <Button
+                key={feature.section}
+                type="button"
+                variant="outline"
+                aria-label={`Open ${feature.label} preview`}
+                className="h-auto min-h-28 w-full flex-col items-start justify-start gap-2 whitespace-normal rounded-2xl px-3 py-3 text-left"
+                onClick={() => onOpen(feature.section)}
+              >
+                <span className="flex w-full items-center gap-2">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-semibold leading-tight">{feature.label}</span>
+                </span>
+                <span className="line-clamp-2 w-full text-left text-xs leading-relaxed text-muted-foreground">
+                  {feature.description}
+                </span>
+                <span className="w-full text-left text-[11px] font-medium text-primary">Open preview</span>
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PreviewPage() {
   const [activeSection, setActiveSection] = useState<AppSection>("calls");
+  const [showMobileOverview, setShowMobileOverview] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [activeCall, setActiveCall] = useState<{ contact: DialogItem; mode: CallMode } | null>(null);
   const { resolvedTheme, setTheme } = useAppTheme();
@@ -67,6 +163,7 @@ export default function PreviewPage() {
 
   function changeSection(section: AppSection) {
     setActiveSection(section);
+    setShowMobileOverview(false);
   }
 
   function renderSection() {
@@ -110,6 +207,19 @@ export default function PreviewPage() {
             <Badge variant="secondary" className="shrink-0">Demo</Badge>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {!showMobileOverview && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                aria-label="Show all feature previews"
+                title="Show all feature previews"
+                onClick={() => setShowMobileOverview(true)}
+              >
+                <LayoutGrid aria-hidden="true" />
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -132,8 +242,20 @@ export default function PreviewPage() {
             <span className="font-medium text-foreground">Preview only.</span> Calls are simulated, profile and wallet values are illustrative, and wallet actions are disabled. No Telegram data, camera, or microphone is accessed.
           </p>
         </div>
-        <main className="min-h-0 flex-1">{renderSection()}</main>
-        <MobileNavigation activeSection={activeSection} onSectionChange={changeSection} />
+        <main className="min-h-0 flex-1">
+          <div className={showMobileOverview ? "hidden h-full md:block" : "h-full"}>
+            {renderSection()}
+          </div>
+          {showMobileOverview && (
+            <div className="h-full md:hidden">
+              <MobileFeatureOverview onOpen={changeSection} />
+            </div>
+          )}
+        </main>
+        <MobileNavigation
+          activeSection={showMobileOverview ? null : activeSection}
+          onSectionChange={changeSection}
+        />
       </div>
       {activeCall && <CallOverlay contact={activeCall.contact} mode={activeCall.mode} onEnd={() => setActiveCall(null)} />}
     </div>

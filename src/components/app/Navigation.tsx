@@ -119,7 +119,7 @@ export function MobileNavigation({
   activeSection,
   onSectionChange,
 }: {
-  activeSection: AppSection;
+  activeSection: AppSection | null;
   onSectionChange: (section: AppSection) => void;
 }) {
   const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories");
