@@ -17,7 +17,7 @@ function readSystemTheme(): ResolvedTheme {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeChoice>("system");
+  const [theme, setTheme] = useState<ThemeChoice>("dark");
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(readSystemTheme);
 
   useEffect(() => {

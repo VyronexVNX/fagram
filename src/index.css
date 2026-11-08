@@ -43,9 +43,9 @@
     --fagram-primary: 198 100% 47%;
     --fagram-primary-glow: 198 100% 56%;
     --fagram-secondary: 217 94% 54%;
-    --fagram-dark: 224 56% 18%;
-    --fagram-dark-surface: 223 48% 22%;
-    --fagram-dark-elevated: 223 36% 29%;
+    --fagram-dark: 0 0% 0%;
+    --fagram-dark-surface: 0 0% 0%;
+    --fagram-dark-elevated: 0 0% 0%;
     --fagram-online: 142 71% 45%;
     --fagram-unread: 214 95% 49%;
     --fagram-typing: 198 100% 47%;
@@ -65,19 +65,19 @@
     --background: 0 0% 0%;
     --foreground: 210 40% 96%;
 
-    --card: 223 27% 11%;
+    --card: 0 0% 0%;
     --card-foreground: 210 40% 96%;
 
-    --popover: 223 27% 11%;
+    --popover: 0 0% 0%;
     --popover-foreground: 210 40% 96%;
 
     --primary: 198 100% 47%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 222 24% 17%;
+    --secondary: 0 0% 0%;
     --secondary-foreground: 210 40% 96%;
 
-    --muted: 222 22% 15%;
+    --muted: 0 0% 0%;
     --muted-foreground: 216 14% 68%;
 
     --accent: 205 33% 19%;
@@ -90,11 +90,11 @@
     --input: 220 18% 21%;
     --ring: 198 100% 56%;
 
-    --sidebar-background: 224 33% 10%;
+    --sidebar-background: 0 0% 0%;
     --sidebar-foreground: 210 40% 96%;
     --sidebar-primary: 198 100% 47%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 24% 17%;
+    --sidebar-accent: 0 0% 0%;
     --sidebar-accent-foreground: 210 40% 96%;
     --sidebar-border: 220 18% 21%;
     --sidebar-ring: 198 100% 56%;
@@ -107,7 +107,7 @@
   }
 
   html {
-    color-scheme: light;
+    color-scheme: dark;
     background-color: hsl(var(--background));
     font-family: 'Inter', system-ui, sans-serif;
   }

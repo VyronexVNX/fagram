@@ -12,6 +12,11 @@ import {
   serializeUser,
 } from "../server/telegram.js";
 import { runTelegramAction } from "../server/telegram-actions.js";
+import { checkTelegramRealtimeRateLimit } from "../server/telegram-rate-limit.js";
+
+const MAX_IN_FLIGHT_ACTIONS = 8;
+const MAX_ACTIONS_PER_CONNECTION_PER_MINUTE = 90;
+const RATE_WINDOW_MS = 60_000;
 
 const server = createServer((_req, res) => {
   res.statusCode = 426;
@@ -28,12 +33,18 @@ export const webSockets = new WebSocketServer({
   },
 });
 
-webSockets.on("connection", (socket, request) => {
+webSockets.on("connection", (socket, incomingRequest) => {
   let client: any = null;
+  let authenticated = false;
+  let activeSession: string | null = null;
   let newMessageHandler: ((event: any) => void) | null = null;
   let newMessageBuilder: NewMessage | null = null;
   let rawUpdateHandler: ((event: any) => void) | null = null;
   let closePromise: Promise<void> | null = null;
+  let actionWindowStartedAt = Date.now();
+  let actionsInWindow = 0;
+  let inFlightActions = 0;
+  const activeRequestIds = new Set<string>();
 
   const send = (value: unknown) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -43,6 +54,8 @@ webSockets.on("connection", (socket, request) => {
   const closeClient = () => {
     if (closePromise) return closePromise;
     closePromise = (async () => {
+      authenticated = false;
+      activeSession = null;
       if (client && newMessageHandler) {
         try {
           if (newMessageBuilder) client.removeEventHandler(newMessageHandler, newMessageBuilder);
@@ -64,49 +77,116 @@ webSockets.on("connection", (socket, request) => {
   };
 
   socket.on("message", (data, isBinary) => {
-    if (isBinary || !client) {
-      socket.close(1003, "JSON messages are required.");
+    if (isBinary || !client || !authenticated) {
+      socket.close(1008, "Authenticate before sending requests.");
       return;
     }
 
-    let request: any;
+    let parsed: unknown;
     try {
-      request = JSON.parse(data.toString());
+      parsed = JSON.parse(data.toString());
     } catch {
       socket.close(1007, "Invalid request.");
       return;
     }
 
-    if (
-      request?.type !== "request" ||
-      typeof request.id !== "string" ||
-      request.id.length > 96 ||
-      typeof request.action !== "string"
-    ) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       socket.close(1008, "Invalid request.");
       return;
     }
 
-    void runTelegramAction(client, request.action, request.payload || {})
-      .then((result) => send({ type: "response", id: request.id, success: true, result }))
-      .catch((error) => send({
+    const request = parsed as Record<string, unknown>;
+    const requestId = request.id;
+    const action = request.action;
+    const rawPayload = request.payload;
+    if (
+      request.type !== "request" ||
+      typeof requestId !== "string" ||
+      requestId.length === 0 ||
+      requestId.length > 96 ||
+      typeof action !== "string" ||
+      action.length === 0 ||
+      action.length > 64 ||
+      (rawPayload !== undefined && rawPayload !== null &&
+        (typeof rawPayload !== "object" || Array.isArray(rawPayload)))
+    ) {
+      socket.close(1008, "Invalid request.");
+      return;
+    }
+    if (activeRequestIds.has(requestId)) {
+      socket.close(1008, "Duplicate request id.");
+      return;
+    }
+
+    const now = Date.now();
+    if (now - actionWindowStartedAt >= RATE_WINDOW_MS) {
+      actionWindowStartedAt = now;
+      actionsInWindow = 0;
+    }
+    if (actionsInWindow >= MAX_ACTIONS_PER_CONNECTION_PER_MINUTE) {
+      send({
         type: "response",
-        id: request.id,
+        id: requestId,
         success: false,
-        error: publicTelegramError(error),
-      }));
+        error: "Too many Telegram actions. Wait before trying again.",
+        retryAfter: Math.max(1, Math.ceil((actionWindowStartedAt + RATE_WINDOW_MS - now) / 1000)),
+      });
+      return;
+    }
+    actionsInWindow += 1;
+
+    if (inFlightActions >= MAX_IN_FLIGHT_ACTIONS) {
+      send({ type: "response", id: requestId, success: false, error: "Too many simultaneous Telegram actions." });
+      return;
+    }
+
+    const payload = rawPayload && typeof rawPayload === "object"
+      ? rawPayload as Record<string, unknown>
+      : {};
+    activeRequestIds.add(requestId);
+    inFlightActions += 1;
+
+    void (async () => {
+      try {
+        const retryAfter = await checkTelegramRealtimeRateLimit(incomingRequest, activeSession || "");
+        if (retryAfter !== null) {
+          send({
+            type: "response",
+            id: requestId,
+            success: false,
+            error: "Too many Telegram actions. Wait before trying again.",
+            retryAfter,
+          });
+          return;
+        }
+
+        const result = await runTelegramAction(client, action, payload);
+        send({ type: "response", id: requestId, success: true, result });
+      } catch (error) {
+        send({
+          type: "response",
+          id: requestId,
+          success: false,
+          error: publicTelegramError(error),
+        });
+      } finally {
+        activeRequestIds.delete(requestId);
+        inFlightActions -= 1;
+      }
+    })();
   });
 
   socket.once("close", () => void closeClient());
   socket.once("error", () => void closeClient());
 
   void (async () => {
-    const session = readTelegramSession(request);
+    const session = readTelegramSession(incomingRequest);
     if (!session) {
       socket.close(4401, "Not authenticated.");
       return;
     }
 
+    activeSession = session;
     client = await createTelegramClient(session);
     if (socket.readyState !== WebSocket.OPEN) {
       await disconnectTelegramClient(client);
@@ -118,6 +198,7 @@ webSockets.on("connection", (socket, request) => {
       await closeClient();
       return;
     }
+    authenticated = true;
 
     newMessageHandler = (event: any) => {
       send({ type: "newMessage", message: serializeMessage(event.message) });
@@ -138,6 +219,17 @@ webSockets.on("connection", (socket, request) => {
 });
 
 server.on("upgrade", (request, socket, head) => {
+  let pathname: string;
+  try {
+    pathname = new URL(request.url || "/", "http://localhost").pathname;
+  } catch {
+    socket.destroy();
+    return;
+  }
+  if (pathname !== "/api/telegram-ws") {
+    socket.destroy();
+    return;
+  }
   webSockets.handleUpgrade(request, socket, head, (ws) => webSockets.emit("connection", ws, request));
 });
 

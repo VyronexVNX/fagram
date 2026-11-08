@@ -1,7 +1,10 @@
 project_id = "uyzxmemjwskhbaalebrr"
 
 [functions.telegram-api]
-verify_jwt = false
+verify_jwt = true
 
 [functions.telegram-auth]
-verify_jwt = false
+verify_jwt = true
+
+[functions.telegram-oidc]
+verify_jwt = true
