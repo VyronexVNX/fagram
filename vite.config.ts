@@ -9,6 +9,9 @@ const serverEnvironmentKeys = [
   "TELEGRAM_API_HASH",
   "KV_REST_API_URL",
   "KV_REST_API_TOKEN",
+  "BRAVE_SEARCH_API_KEY",
+  "GOOGLE_CUSTOM_SEARCH_API_KEY",
+  "GOOGLE_CUSTOM_SEARCH_ENGINE_ID",
 ] as const;
 
 export default defineConfig(({ mode }) => {

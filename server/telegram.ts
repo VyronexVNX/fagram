@@ -83,13 +83,23 @@ export function isSameOrigin(req: IncomingMessage) {
   }
 }
 
-export async function readJsonBody(req: IncomingMessage): Promise<Record<string, any>> {
+function asJsonObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Buffer.isBuffer(value)) {
+    throw new Error("A JSON object is required.");
+  }
+  return value as Record<string, unknown>;
+}
+
+export async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const request = req as IncomingMessage & { body?: unknown };
   if (typeof request.body === "string") {
-    return JSON.parse(request.body);
+    return asJsonObject(JSON.parse(request.body));
   }
-  if (request.body && typeof request.body === "object" && !Buffer.isBuffer(request.body)) {
-    return request.body as Record<string, any>;
+  if (Buffer.isBuffer(request.body)) {
+    return asJsonObject(JSON.parse(request.body.toString("utf8")));
+  }
+  if (request.body !== undefined) {
+    return asJsonObject(request.body);
   }
 
   const chunks: Buffer[] = [];
@@ -103,7 +113,7 @@ export async function readJsonBody(req: IncomingMessage): Promise<Record<string,
 
   const text = Buffer.concat(chunks).toString("utf8");
   if (!text) return {};
-  return JSON.parse(text);
+  return asJsonObject(JSON.parse(text));
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown) {

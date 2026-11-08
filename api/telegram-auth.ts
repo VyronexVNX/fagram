@@ -57,17 +57,21 @@ function validPending(pending: PendingTelegramLogin | null): pending is PendingT
 export default async function handler(req: ApiRequest, res: ServerResponse) {
   if (req.method !== "POST") return methodNotAllowed(res);
   if (!isSameOrigin(req)) return sendJson(res, 403, { error: "Request origin was rejected." });
+  const contentType = req.headers["content-type"];
+  if (typeof contentType !== "string" || !/^application\/json(?:\s*;|$)/i.test(contentType.trim())) {
+    return sendJson(res, 415, { error: "Content-Type must be application/json." });
+  }
 
-  let body: Record<string, any>;
+  let body: Record<string, unknown>;
   try {
     body = await readJsonBody(req);
   } catch {
     return sendJson(res, 400, { error: "The request body is invalid." });
   }
 
-  const action = String(body.action || "");
+  const action = typeof body.action === "string" ? body.action : "";
   if (action === "sendCode") {
-    const phone = String(body.phone || "").trim().replace(/[\s()-]/g, "");
+    const phone = typeof body.phone === "string" ? body.phone.trim().replace(/[\s()-]/g, "") : "";
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
       return sendJson(res, 400, { error: "Enter a valid international phone number." });
     }
@@ -96,7 +100,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
   }
 
   if (action === "signInWithCode") {
-    const code = String(body.code || "").trim();
+    const code = typeof body.code === "string" ? body.code.trim() : "";
     const pending = readPendingLogin(req);
     if (!validPending(pending)) {
       return sendJson(res, 400, { error: "Request a new Telegram login code first." });
