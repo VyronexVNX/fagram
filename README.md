@@ -12,7 +12,7 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+- **Full ownership**: This code is yours. Push to `main` on GitHub and these changes sync back into Lovable.
 
 ## Development
 
@@ -24,3 +24,15 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## BNB Smart Chain wallet setup
+
+The wallet connects to an EIP-1193 browser wallet (such as MetaMask) for account access and transaction signing. Fagram does not create custodial wallets or store private keys or recovery phrases. BNB balance reads use Infura's BSC Mainnet JSON-RPC endpoint.
+
+Set `VITE_INFURA_BSC_API_KEY` in the local environment or deployment environment before building:
+
+```sh
+VITE_INFURA_BSC_API_KEY=your_rotated_infura_project_key
+```
+
+For Vercel, add it under **Project Settings → Environment Variables** and redeploy. Vite `VITE_` variables are included in browser assets and requests, so this is not a secret: restrict the Infura project key to the deployed site origins and required API/network in the Infura dashboard. The key previously pasted into chat should be rotated. Never put a private key or recovery phrase in an environment variable or this app.
