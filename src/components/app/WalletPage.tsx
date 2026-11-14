@@ -166,7 +166,7 @@ function ConnectedWalletPage() {
       if (!isBsc) throw new Error("Switch your wallet to BNB Smart Chain before sending.");
       const to = request.to.trim();
       if (!ADDRESS_PATTERN.test(to)) throw new Error("Enter a valid EVM address.");
-      const hash = await provider.request({ method: "eth_sendTransaction", params: [{ from: account, to, value: amountToHexWei(request.amount)] }] });
+      const hash = await provider.request({ method: "eth_sendTransaction", params: [{ from: account, to, value: amountToHexWei(request.amount) }] });
       if (typeof hash !== "string") throw new Error("The wallet did not return a transaction hash.");
       return hash;
     },
