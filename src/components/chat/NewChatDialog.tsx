@@ -97,6 +97,7 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
         .insert({
           name: targetUser.display_name || targetUser.username,
           is_group: false,
+          created_by: currentUserId,
         })
         .select()
         .single();
