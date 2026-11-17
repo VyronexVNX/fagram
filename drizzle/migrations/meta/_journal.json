@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794947588842,
+      "tag": "0000_scope_conversations_to_creator",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794947625530,
+      "tag": "0001_restrict_profile_visibility_to_members",
+      "breakpoints": true
+    }
+  ]
+}
