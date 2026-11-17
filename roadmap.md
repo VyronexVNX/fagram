@@ -1,5 +1,10 @@
 # Fagram Roadmap
 
+## In progress — saved preferences and live account profile
+- [ ] Save theme and notification preferences locally per Telegram account and sync open tabs
+- [ ] Load Telegram profile photo and account details, and refresh/broadcast profile changes live
+- [ ] Open a GitHub pull request (requires a Git connection/action unavailable to the agent)
+
 ## In progress — full Telegram feature set (this batch)
 - [ ] Replies (send + render + jump to original)
 - [ ] Edit own text messages (live edit updates)
