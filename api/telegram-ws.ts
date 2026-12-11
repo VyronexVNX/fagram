@@ -12,6 +12,7 @@ import {
   serializeUser,
 } from "../server/telegram.js";
 import { runTelegramAction } from "../server/telegram-actions.js";
+import { getTelegramConfig, refreshTelegramConfig } from "../server/telegram-config.js";
 import { checkTelegramRealtimeRateLimit } from "../server/telegram-rate-limit.js";
 
 const MAX_IN_FLIGHT_ACTIONS = 8;
@@ -204,11 +205,13 @@ webSockets.on("connection", (socket, incomingRequest) => {
       send({ type: "newMessage", message: serializeMessage(event.message) });
     };
     rawUpdateHandler = (update: any) => {
+      if (update?.className === "UpdateConfig") void refreshTelegramConfig(client).catch(() => {});
       send({ type: "rawUpdate", update: serializeUpdate(update) });
     };
     newMessageBuilder = new NewMessage({});
     client.addEventHandler(newMessageHandler, newMessageBuilder);
     client.addEventHandler(rawUpdateHandler);
+    void getTelegramConfig(client).catch(() => {});
 
     send({ type: "ready", user: serializeUser(await client.getMe()) });
   })().catch(async (error) => {

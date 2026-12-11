@@ -4,6 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { useAppTheme, type AccentChoice, type ThemeChoice } from "./ThemeProvider";
+import { TelegramConfigSettings } from "./TelegramConfigSettings";
 
 const themes = [
   { id: "dark", label: "Black", description: "True black", icon: Moon },
@@ -30,7 +31,8 @@ function SectionHeading({ icon: Icon, title, description }: { icon: typeof Palet
   );
 }
 
-export function SettingsPage({ notificationsEnabled, onNotificationsChange, onSignOut, preview = false }: {
+export function SettingsPage({ accountId = "", notificationsEnabled, onNotificationsChange, onSignOut, preview = false }: {
+  accountId?: string;
   notificationsEnabled: boolean;
   onNotificationsChange: (enabled: boolean) => void;
   onSignOut: () => void;
@@ -77,6 +79,8 @@ export function SettingsPage({ notificationsEnabled, onNotificationsChange, onSi
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">This preference lasts for the current session.</p>
         </section>
+
+        {!preview && accountId && <TelegramConfigSettings accountId={accountId} />}
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">
           <SectionHeading icon={ShieldCheck} title="Session & security" description={preview ? "Your account controls are available after signing in." : "Manage your Telegram connection on this browser."} />

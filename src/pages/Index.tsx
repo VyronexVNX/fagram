@@ -166,10 +166,12 @@ const Index = () => {
       case "settings":
         return (
           <SettingsPage
+            accountId={accountId}
             notificationsEnabled={notificationsEnabled}
             onNotificationsChange={setNotificationsEnabled}
             onSignOut={() => {
               queryClient.removeQueries({ queryKey: ["telegram-profile"] });
+              queryClient.removeQueries({ queryKey: ["telegram-config"] });
               void signOut();
             }}
           />

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Api } from "telegram";
 import { CustomFile } from "telegram/client/uploads.js";
 import { serializeDialog, serializeMessage, toInputPeer } from "./telegram.js";
+import { getTelegramConfig } from "./telegram-config.js";
 
 const MAX_TRANSFER_BYTES = 3 * 1024 * 1024;
 
@@ -109,6 +110,9 @@ function serializeSticker(document: any) {
 
 export async function runTelegramAction(client: any, action: string, payload: any = {}): Promise<any> {
   switch (action) {
+    case "getClientConfig":
+      return getTelegramConfig(client);
+
     case "getMe":
       return client.getMe().then((user: any) => ({
         id: String(user.id),
@@ -268,8 +272,9 @@ export async function runTelegramAction(client: any, action: string, payload: an
 
     case "sendText": {
       const text = String(payload.text || "");
-      if (!text.trim() || Buffer.byteLength(text, "utf8") > 4096) {
-        throw new Error("Messages must contain text and be no longer than 4,096 characters.");
+      const { messageLengthMax } = await getTelegramConfig(client);
+      if (!text.trim() || text.length > messageLengthMax || Buffer.byteLength(text, "utf8") > 4 * messageLengthMax) {
+        throw new Error(`Messages must contain text and be no longer than ${messageLengthMax} characters.`);
       }
       const result = await client.sendMessage(requirePeer(payload.peer), {
         message: text,
@@ -280,7 +285,8 @@ export async function runTelegramAction(client: any, action: string, payload: an
 
     case "editMessageText": {
       const text = String(payload.text || "");
-      if (Buffer.byteLength(text, "utf8") > 4096) throw new Error("Messages must be no longer than 4,096 characters.");
+      const { messageLengthMax } = await getTelegramConfig(client);
+      if (text.length > messageLengthMax || Buffer.byteLength(text, "utf8") > 4 * messageLengthMax) throw new Error(`Messages must be no longer than ${messageLengthMax} characters.`);
       const result = await client.editMessage(requirePeer(payload.peer), {
         message: safeMessageId(payload.messageId),
         text,
