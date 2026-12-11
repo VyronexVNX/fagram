@@ -32,6 +32,8 @@ interface ChatAreaProps {
   chatAvatar?: string;
   isOnline: boolean;
   isGroup?: boolean;
+  chatKind?: "user" | "group" | "channel";
+  onOpenProfile?: () => void;
   messages: Message[];
   currentUserId: string;
   isTyping?: boolean;
@@ -72,6 +74,8 @@ export function ChatArea({
   chatAvatar,
   isOnline,
   isGroup,
+  chatKind,
+  onOpenProfile,
   messages,
   currentUserId,
   isTyping,
@@ -317,26 +321,20 @@ export function ChatArea({
               <ArrowLeft className="h-4 w-4 text-muted-foreground" />
             </motion.button>
           )}
-          <Avatar className="h-9 w-9">
-            <AvatarImage src={chatAvatar} />
-            <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
-              {chatName.charAt(0)}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h2 className="font-semibold text-sm text-foreground">{chatName}</h2>
-            <p className="text-xs text-muted-foreground">
-              {isTyping ? (
-                <span className="text-primary">typing...</span>
-              ) : isOnline ? (
-                <span className="text-fagram-online">online</span>
-              ) : isGroup ? (
-                "group"
-              ) : (
-                "last seen recently"
-              )}
-            </p>
-          </div>
+          <button type="button" onClick={onOpenProfile} disabled={!onOpenProfile} aria-label={`View ${chatName} profile`} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+            <Avatar className="h-9 w-9">
+              <AvatarImage src={chatAvatar} alt="" />
+              <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
+                {chatName.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-sm text-foreground">{chatName}</span>
+              <span className="block text-xs text-muted-foreground">
+                {isTyping ? <span className="text-primary">typing...</span> : isOnline ? <span className="text-fagram-online">online</span> : chatKind === "channel" ? "channel" : isGroup ? "group" : "View profile"}
+              </span>
+            </span>
+          </button>
         </div>
         <div className="flex items-center gap-0.5">
           <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 rounded-full hover:bg-muted transition-colors">

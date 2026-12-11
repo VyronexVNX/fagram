@@ -1,6 +1,7 @@
 import type { Plugin, ViteDevServer } from "vite";
 import path from "node:path";
 import createJiti from "jiti";
+import type { WebSocket } from "ws";
 
 // The preview runtime throws on localStorage access; GramJS reads it to cache its schema.
 function ensureMemoryLocalStorage() {
@@ -59,7 +60,7 @@ export function telegramDevApi(): Plugin {
         if (!req.url?.startsWith("/api/telegram-ws")) return;
         try {
           const mod = apiFile("telegram-ws.ts");
-          mod.webSockets.handleUpgrade(req, socket, head, (ws) => mod.webSockets.emit("connection", ws, req));
+          mod.webSockets.handleUpgrade(req, socket, head, (ws: WebSocket) => mod.webSockets.emit("connection", ws, req));
         } catch {
           socket.destroy();
         }

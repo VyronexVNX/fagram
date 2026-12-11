@@ -1,12 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type ThemeChoice = "system" | "light" | "dark";
+export type ThemeChoice = "system" | "light" | "dark" | "midnight";
 export type ResolvedTheme = "light" | "dark";
+export type AccentChoice = "ocean" | "teal" | "rose";
 
 type ThemeContextValue = {
   theme: ThemeChoice;
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: ThemeChoice) => void;
+  accent: AccentChoice;
+  setAccent: (accent: AccentChoice) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -18,6 +21,7 @@ function readSystemTheme(): ResolvedTheme {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeChoice>("dark");
+  const [accent, setAccent] = useState<AccentChoice>("ocean");
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(readSystemTheme);
 
   useEffect(() => {
@@ -27,15 +31,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener?.("change", updateSystemTheme);
   }, []);
 
-  const resolvedTheme = theme === "system" ? systemTheme : theme;
+  const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme === "midnight" ? "dark" : theme;
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", resolvedTheme === "dark");
+    root.dataset.theme = theme;
+    root.dataset.accent = accent;
     root.style.colorScheme = resolvedTheme;
-  }, [resolvedTheme]);
+  }, [resolvedTheme, theme, accent]);
 
-  const value = useMemo(() => ({ theme, resolvedTheme, setTheme }), [theme, resolvedTheme]);
+  const value = useMemo(() => ({ theme, resolvedTheme, setTheme, accent, setAccent }), [theme, resolvedTheme, accent]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

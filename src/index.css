@@ -99,6 +99,32 @@
     --sidebar-border: 220 18% 21%;
     --sidebar-ring: 198 100% 56%;
   }
+
+  .dark[data-theme="midnight"] {
+    --background: 222 35% 8%;
+    --card: 222 31% 11%;
+    --popover: 222 31% 11%;
+    --muted: 222 25% 16%;
+    --secondary: 222 25% 16%;
+    --sidebar-background: 222 35% 8%;
+    --sidebar-accent: 222 25% 16%;
+  }
+
+  [data-accent="teal"] {
+    --primary: 174 76% 30%;
+    --ring: 174 76% 38%;
+    --fagram-primary: 174 76% 30%;
+    --fagram-secondary: 174 76% 38%;
+    --sidebar-primary: 174 76% 30%;
+  }
+
+  [data-accent="rose"] {
+    --primary: 342 69% 43%;
+    --ring: 342 69% 52%;
+    --fagram-primary: 342 69% 43%;
+    --fagram-secondary: 342 69% 52%;
+    --sidebar-primary: 342 69% 43%;
+  }
 }
 
 @layer base {

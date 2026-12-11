@@ -1,123 +1,47 @@
 import { useState } from "react";
-import { Check, Copy, ExternalLink, ShieldCheck, UserRound } from "lucide-react";
+import { AtSign, Check, Copy, ExternalLink, Fingerprint, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 
-type ProfileUser = {
-  id?: string | number;
-  firstName?: string;
-  lastName?: string;
-  username?: string;
-  photoUrl?: string;
-};
-
-function initialsFor(user: ProfileUser) {
-  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`;
-  return initials.toUpperCase() || user.username?.[0]?.toUpperCase() || "U";
-}
+type ProfileUser = { id?: string | number; firstName?: string; lastName?: string; username?: string; photoUrl?: string; about?: string };
 
 export function ProfilePage({ user, preview = false }: { user: ProfileUser; preview?: boolean }) {
   const [copied, setCopied] = useState(false);
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Telegram user";
   const username = preview ? undefined : user.username?.replace(/^@/, "");
   const userId = preview ? "" : String(user.id || "");
+  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() || user.username?.[0]?.toUpperCase() || "U";
 
   async function copyUserId() {
-    if (!userId || !navigator.clipboard) {
-      toast.error("Copy is not available in this browser.");
-      return;
-    }
+    if (!userId || !navigator.clipboard) return toast.error("Copy is not available in this browser.");
     try {
       await navigator.clipboard.writeText(userId);
       setCopied(true);
       toast.success("Telegram ID copied.");
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Could not copy the Telegram ID.");
-    }
+    } catch { toast.error("Could not copy the Telegram ID."); }
   }
 
   return (
-    <div className="scrollbar-hide h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-8 sm:p-8">
-        <header>
-          <p className="text-sm font-medium text-primary">Account</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Your profile</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {preview ? "Sample profile layout. Sign in with Telegram to view your account details." : "The account connected to your Telegram session."}
-          </p>
-        </header>
-
-        <Card className="overflow-hidden rounded-3xl border-border/70 shadow-sm">
-          <CardHeader className="flex-row items-center gap-4 pb-5">
-            <Avatar className="size-16 ring-4 ring-primary/10">
-              <AvatarImage src={user.photoUrl} alt={`${displayName} profile`} />
-              <AvatarFallback className="bg-primary/10 text-lg font-semibold text-primary">
-                {initialsFor(user)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <CardTitle className="truncate text-xl">{displayName}</CardTitle>
-              <CardDescription className="mt-1 truncate">{username ? `@${username}` : "No public username"}</CardDescription>
-              <Badge variant={preview ? "secondary" : "outline"} className="mt-3 gap-1.5 border-primary/20 text-primary">
-                {preview ? <UserRound aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
-                {preview ? "Sample profile" : "Telegram connected"}
-              </Badge>
-            </div>
-          </CardHeader>
-          <Separator />
-          <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-            <div className="rounded-2xl bg-muted/50 p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Telegram ID</p>
-              <div className="mt-2 flex items-center justify-between gap-3">
-                <code className="truncate text-sm font-medium">{preview ? "Preview only" : userId || "Unavailable"}</code>
-                <Button type="button" variant="ghost" size="icon" onClick={copyUserId} disabled={!userId} aria-label="Copy Telegram ID">
-                  {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                </Button>
-              </div>
-            </div>
-            <div className="rounded-2xl bg-muted/50 p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Profile link</p>
-              {preview ? (
-                <p className="mt-2 text-sm text-muted-foreground">Profile links are shown after Telegram sign-in.</p>
-              ) : username ? (
-                <Button asChild variant="link" className="mt-2 h-auto px-0 py-0">
-                  <a href={`https://t.me/${encodeURIComponent(username)}`} target="_blank" rel="noopener noreferrer">
-                    Open Telegram profile
-                    <ExternalLink aria-hidden="true" />
-                  </a>
-                </Button>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">Add a username in Telegram to create a public profile link.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-3xl border-border/70 shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <UserRound aria-hidden="true" />
-              Profile details
-            </CardTitle>
-            <CardDescription>{preview ? "Example details shown for layout preview only." : "Profile name and username are managed by Telegram."}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">First name</span>
-              <span className="truncate font-medium">{user.firstName || "Not set"}</span>
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Last name</span>
-              <span className="truncate font-medium">{user.lastName || "Not set"}</span>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="scrollbar-hide h-full min-h-0 overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-5 py-8 pb-12 sm:px-10 sm:py-10">
+        <header className="flex flex-col gap-2"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Your account</p><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Your profile</h1><p className="text-sm leading-relaxed text-muted-foreground">{preview ? "A sample of your Telegram profile, right here in Fagram." : "Your Telegram identity, all in one place."}</p></header>
+        <section className="overflow-hidden rounded-3xl border border-border bg-card">
+          <div className="flex h-20 items-start justify-end bg-primary/10 p-5"><Badge variant="outline" className="gap-1.5 border-primary/30 text-primary"><ShieldCheck className="size-3" aria-hidden="true" />{preview ? "Preview" : "Telegram connected"}</Badge></div>
+          <div className="flex flex-col gap-5 px-5 pb-6 sm:px-7">
+            <Avatar className="-mt-10 size-20 border-4 border-card"><AvatarImage src={user.photoUrl} alt={`${displayName} profile photo`} /><AvatarFallback className="bg-primary text-2xl font-semibold text-primary-foreground">{initials}</AvatarFallback></Avatar>
+            <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><h2 className="truncate font-display text-2xl font-semibold">{displayName}</h2><p className="mt-1 text-sm text-muted-foreground">{username ? `@${username}` : "No public username"}</p></div>{username && <Button asChild variant="outline" size="sm"><a href={`https://t.me/${encodeURIComponent(username)}`} target="_blank" rel="noopener noreferrer">View on Telegram <ExternalLink aria-hidden="true" /></a></Button>}</div>
+            {user.about && <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{user.about}</p>}
+          </div>
+        </section>
+        <section className="flex flex-col gap-1 rounded-3xl border border-border bg-card p-5 sm:p-7">
+          <div className="flex items-center gap-3 pb-4"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-5" aria-hidden="true" /></span><div><h2 className="font-display font-semibold">Account details</h2><p className="text-xs leading-relaxed text-muted-foreground">Managed through your Telegram account</p></div></div>
+          <div className="flex items-center gap-4 border-t border-border py-4"><AtSign className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Username</p><p className="mt-1 truncate text-sm font-medium">{username ? `@${username}` : "Not set"}</p></div></div>
+          <div className="flex items-center gap-4 border-t border-border py-4"><Fingerprint className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Telegram ID</p><p className="mt-1 truncate text-sm font-medium">{preview ? "Available after sign-in" : userId || "Unavailable"}</p></div><Button type="button" variant="ghost" size="icon" onClick={copyUserId} disabled={!userId} aria-label="Copy Telegram ID">{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}</Button></div>
+          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">To change your name, username, bio or photo, update them in Telegram.</p>
+        </section>
       </div>
     </div>
   );

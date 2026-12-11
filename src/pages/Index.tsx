@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { FagramLogo } from "@/components/FagramLogo";
 import { AuthPage } from "@/components/auth/AuthPage";
@@ -9,6 +10,7 @@ import { CallsPage, type CallMode } from "@/components/app/CallsPage";
 import { ChatList } from "@/components/app/ChatList";
 import { MobileNavigation, NavigationRail, type AppSection } from "@/components/app/Navigation";
 import { ProfilePage } from "@/components/app/ProfilePage";
+import { PeerProfileDialog } from "@/components/app/PeerProfileDialog";
 import { SettingsPage } from "@/components/app/SettingsPage";
 import { StoriesPage } from "@/components/app/StoriesPage";
 import { WalletPage } from "@/components/app/WalletPage";
@@ -18,13 +20,23 @@ import { useChatMessages } from "@/hooks/useChatMessages";
 import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
 import { useDialogs } from "@/hooks/useDialogs";
 import { useTelegram } from "@/hooks/useTelegram";
-import type { DialogItem } from "@/lib/telegram/dialogs";
+import { getPeerProfile, type DialogItem } from "@/lib/telegram/dialogs";
 
 const Index = () => {
   const { status, me, error, refresh, signOut } = useTelegram();
   const signedIn = status === "signed_in";
+  const queryClient = useQueryClient();
+  const accountId = signedIn ? String(me?.id || "") : "";
+  const { data: accountProfile } = useQuery({
+    queryKey: ["telegram-profile", accountId, "self"],
+    queryFn: () => getPeerProfile(),
+    enabled: !!accountId,
+    staleTime: 60_000,
+    retry: false,
+  });
   const { dialogs, loading: dialogsLoading } = useDialogs(signedIn);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<AppSection>("messages");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [activeCall, setActiveCall] = useState<{ contact: DialogItem; mode: CallMode } | null>(null);
@@ -114,6 +126,8 @@ const Index = () => {
       chatAvatar={selected.avatarUrl}
       isOnline={selected.isOnline}
       isGroup={selected.isGroup || selected.isChannel}
+      chatKind={selected.isChannel ? "channel" : selected.isGroup ? "group" : "user"}
+      onOpenProfile={() => setProfileOpen(true)}
       messages={chatMessages}
       currentUserId={currentUserId}
       isTyping={peerTyping}
@@ -148,13 +162,16 @@ const Index = () => {
       case "browser":
         return <BrowserPage />;
       case "profile":
-        return <ProfilePage user={me || {}} />;
+        return <ProfilePage user={{ ...me, ...accountProfile }} />;
       case "settings":
         return (
           <SettingsPage
             notificationsEnabled={notificationsEnabled}
             onNotificationsChange={setNotificationsEnabled}
-            onSignOut={signOut}
+            onSignOut={() => {
+              queryClient.removeQueries({ queryKey: ["telegram-profile"] });
+              void signOut();
+            }}
           />
         );
       case "messages":
@@ -170,13 +187,14 @@ const Index = () => {
 
   return (
     <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground">
-      {!isMobile && <NavigationRail activeSection={activeSection} onSectionChange={changeSection} user={me} />}
+      {!isMobile && <NavigationRail activeSection={activeSection} onSectionChange={changeSection} user={{ ...me, ...accountProfile }} />}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <main className="min-h-0 flex-1">{renderSection()}</main>
         {isMobile && (activeSection !== "messages" || !selected) && (
           <MobileNavigation activeSection={activeSection} onSectionChange={changeSection} />
         )}
       </div>
+      {selected && <PeerProfileDialog key={selected.id} dialog={selected} accountId={accountId} open={profileOpen} onOpenChange={setProfileOpen} />}
       {activeCall && <CallOverlay contact={activeCall.contact} mode={activeCall.mode} onEnd={() => setActiveCall(null)} />}
     </div>
   );

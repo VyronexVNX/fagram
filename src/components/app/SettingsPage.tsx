@@ -1,130 +1,90 @@
-import { Bell, Laptop2, LogOut, Moon, Palette, ShieldCheck, Sun } from "lucide-react";
+import { Bell, Check, Laptop2, LogOut, Moon, Palette, ShieldCheck, Sparkles, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useAppTheme, type ThemeChoice } from "./ThemeProvider";
+import { cn } from "@/lib/utils";
+import { useAppTheme, type AccentChoice, type ThemeChoice } from "./ThemeProvider";
 
-export function SettingsPage({
-  notificationsEnabled,
-  onNotificationsChange,
-  onSignOut,
-  preview = false,
-}: {
+const themes = [
+  { id: "dark", label: "Black", description: "True black", icon: Moon },
+  { id: "midnight", label: "Midnight", description: "Soft dark blue", icon: Sparkles },
+  { id: "light", label: "Light", description: "Bright & clear", icon: Sun },
+  { id: "system", label: "System", description: "Match device", icon: Laptop2 },
+] as const;
+
+const accents = [
+  { id: "ocean", label: "Ocean", color: "hsl(198 100% 47%)" },
+  { id: "teal", label: "Teal", color: "hsl(174 76% 30%)" },
+  { id: "rose", label: "Rose", color: "hsl(342 69% 43%)" },
+] as const;
+
+function SectionHeading({ icon: Icon, title, description }: { icon: typeof Palette; title: string; description: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" aria-hidden="true" /></span>
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-base font-semibold">{title}</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+export function SettingsPage({ notificationsEnabled, onNotificationsChange, onSignOut, preview = false }: {
   notificationsEnabled: boolean;
   onNotificationsChange: (enabled: boolean) => void;
   onSignOut: () => void;
   preview?: boolean;
 }) {
-  const { theme, setTheme } = useAppTheme();
+  const { theme, setTheme, accent, setAccent } = useAppTheme();
 
   return (
-    <div className="scrollbar-hide h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-8 sm:p-8">
-        <header>
-          <p className="text-sm font-medium text-primary">Preferences</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Settings</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {preview ? "Try the appearance and notification controls in this local preview." : "Tune the Fagram experience on this device."}
-          </p>
+    <div className="scrollbar-hide h-full min-h-0 overflow-y-auto bg-background">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-5 py-8 pb-12 sm:px-10 sm:py-10">
+        <header className="flex flex-col gap-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Your space</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Settings</h1>
+          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">Make Fagram feel like yours. Adjust your appearance and manage this session in one place.</p>
         </header>
 
-        <Card className="rounded-3xl border-border/70 shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Palette aria-hidden="true" />
-              Appearance
-            </CardTitle>
-            <CardDescription>Choose a light, dark, or system-matched interface.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ToggleGroup
-              type="single"
-              value={theme}
-              onValueChange={(value) => {
-                if (value === "system" || value === "light" || value === "dark") setTheme(value as ThemeChoice);
-              }}
-              aria-label="Color theme"
-              className="grid w-full grid-cols-3 gap-2"
-            >
-              <ToggleGroupItem value="system" variant="outline" className="h-11 gap-2 rounded-xl">
-                <Laptop2 aria-hidden="true" />
-                <span>System</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="light" variant="outline" className="h-11 gap-2 rounded-xl">
-                <Sun aria-hidden="true" />
-                <span>Light</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="dark" variant="outline" className="h-11 gap-2 rounded-xl">
-                <Moon aria-hidden="true" />
-                <span>Dark</span>
-              </ToggleGroupItem>
+        <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6" aria-labelledby="appearance-heading">
+          <div id="appearance-heading"><SectionHeading icon={Palette} title="Appearance" description="Choose the look that feels right to you." /></div>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">Color theme</h3><span className="text-xs text-muted-foreground">Applied instantly</span></div>
+            <ToggleGroup type="single" value={theme} onValueChange={(value) => { if (themes.some((item) => item.id === value)) setTheme(value as ThemeChoice); }} aria-label="Color theme" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {themes.map(({ id, label, description, icon: Icon }) => (
+                <ToggleGroupItem key={id} value={id} variant="outline" aria-label={`${label}: ${description}`} className={cn("flex h-auto min-h-24 flex-col items-start justify-between gap-3 rounded-2xl p-3 text-left data-[state=on]:border-primary data-[state=on]:bg-primary/10", theme === id && "ring-1 ring-primary")}>
+                  <span className="flex w-full items-center justify-between"><Icon className="size-4" aria-hidden="true" />{theme === id && <Check className="size-4 text-primary" aria-hidden="true" />}</span>
+                  <span className="flex flex-col gap-1"><span className="text-sm font-semibold">{label}</span><span className="text-xs font-normal text-muted-foreground">{description}</span></span>
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="flex flex-col gap-3 border-t border-border pt-5">
+            <div><h3 className="text-sm font-semibold">Accent color</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Add a little color to buttons and highlights.</p></div>
+            <ToggleGroup type="single" value={accent} onValueChange={(value) => { if (accents.some((item) => item.id === value)) setAccent(value as AccentChoice); }} aria-label="Accent color" className="flex flex-wrap justify-start gap-2">
+              {accents.map((item) => <ToggleGroupItem key={item.id} value={item.id} variant="outline" className="h-10 gap-2 rounded-full px-4 data-[state=on]:border-primary data-[state=on]:bg-primary/10"><span className="size-3 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />{item.label}{accent === item.id && <Check className="size-3" aria-hidden="true" />}</ToggleGroupItem>)}
+            </ToggleGroup>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">Appearance changes last for this session and reset when you reload.</p>
+        </section>
 
-        <Card className="rounded-3xl border-border/70 shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bell aria-hidden="true" />
-              Notifications
-            </CardTitle>
-            <CardDescription>Control desktop alerts for incoming Telegram messages.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between gap-5">
-              <div className="min-w-0">
-                <p id="desktop-notifications-label" className="text-sm font-medium">Desktop notifications</p>
-                <p id="desktop-notifications-description" className="mt-1 text-xs text-muted-foreground">
-                  Alerts appear when Fagram is in the background or another chat is open.
-                </p>
-              </div>
-              <Switch
-                checked={notificationsEnabled}
-                onCheckedChange={onNotificationsChange}
-                aria-labelledby="desktop-notifications-label"
-                aria-describedby="desktop-notifications-description"
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">
+          <SectionHeading icon={Bell} title="Notifications" description="Decide how Fagram gets your attention." />
+          <div className="flex items-center justify-between gap-5 border-t border-border pt-5">
+            <div className="flex min-w-0 flex-col gap-1"><p id="desktop-notifications-label" className="text-sm font-semibold">Desktop notifications</p><p id="desktop-notifications-description" className="text-xs leading-relaxed text-muted-foreground">Get alerts for incoming messages when you are away from the conversation. Browser permission is required.</p></div>
+            <Switch checked={notificationsEnabled} onCheckedChange={onNotificationsChange} aria-labelledby="desktop-notifications-label" aria-describedby="desktop-notifications-description" />
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">This preference lasts for the current session.</p>
+        </section>
 
-        <Card className="rounded-3xl border-border/70 shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck aria-hidden="true" />
-              Session and security
-            </CardTitle>
-            <CardDescription>
-              {preview ? "Account security controls appear after Telegram sign-in." : "Your Telegram session is held in a secure, HttpOnly cookie."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {preview ? (
-              <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-                This preview is not connected to Telegram. Session details and sign-out controls are unavailable here.
-              </div>
-            ) : (
-              <>
-                <div className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-                  Fagram does not store your Telegram password. Signing out ends this Fagram session and does not delete your Telegram account.
-                </div>
-                <Separator />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium">Sign out of Fagram</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Disconnect this browser session from Telegram.</p>
-                  </div>
-                  <Button type="button" variant="outline" onClick={onSignOut}>
-                    <LogOut aria-hidden="true" />
-                    Sign out
-                  </Button>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+        <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">
+          <SectionHeading icon={ShieldCheck} title="Session & security" description={preview ? "Your account controls are available after signing in." : "Manage your Telegram connection on this browser."} />
+          <div className="flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1"><p className="text-sm font-semibold">{preview ? "Preview mode" : "Telegram session"}</p><p className="max-w-md text-xs leading-relaxed text-muted-foreground">{preview ? "This preview is not connected to a Telegram account." : "Signing out disconnects Fagram on this browser. It will not delete your Telegram account."}</p></div>
+            {!preview && <Button type="button" variant="outline" onClick={onSignOut}><LogOut aria-hidden="true" /> Sign out</Button>}
+          </div>
+        </section>
       </div>
     </div>
   );

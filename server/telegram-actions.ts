@@ -117,6 +117,53 @@ export async function runTelegramAction(client: any, action: string, payload: an
         username: user.username || "",
       }));
 
+    case "getPeerProfile": {
+      const isSelf = payload.self === true;
+      const ref = isSelf ? { type: "user", id: "0", self: true } : payload.peer;
+      const inputPeer = requirePeer(ref);
+      const entity = await client.getEntity(inputPeer);
+      const peerType = isSelf ? "user" : ref?.type;
+      let full: { about?: unknown; participantsCount?: unknown; participants?: { participants?: unknown[] } } | null = null;
+      try {
+        if (peerType === "user") {
+          const user = isSelf
+            ? new Api.InputUserSelf()
+            : new Api.InputUser({ userId: bigInt(ref.id), accessHash: bigInt(ref.accessHash) });
+          full = (await client.invoke(new Api.users.GetFullUser({ id: user })))?.fullUser;
+        } else if (peerType === "channel") {
+          const channel = new Api.InputChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.accessHash) });
+          full = (await client.invoke(new Api.channels.GetFullChannel({ channel })))?.fullChat;
+        } else if (peerType === "group") {
+          full = (await client.invoke(new Api.messages.GetFullChat({ chatId: bigInt(ref.id) })))?.fullChat;
+        }
+      } catch {
+        // Some profiles do not expose full details to the signed-in account.
+      }
+      let photoUrl: string | undefined;
+      try {
+        const photo = await client.downloadProfilePhoto(entity, { isBig: false });
+        if (photo) {
+          const bytes = Buffer.isBuffer(photo) ? photo : Buffer.from(photo);
+          if (bytes.length > 0 && bytes.length <= 512 * 1024) photoUrl = `data:image/jpeg;base64,${bytes.toString("base64")}`;
+        }
+      } catch {
+        // A missing or inaccessible profile photo should not hide the profile.
+      }
+      const participantsCount = Number(full?.participantsCount ?? full?.participants?.participants?.length);
+      return {
+        id: String(entity.id ?? ""),
+        firstName: String(entity.firstName || ""),
+        lastName: String(entity.lastName || ""),
+        name: String(entity.title || [entity.firstName, entity.lastName].filter(Boolean).join(" ") || entity.username || "Telegram profile"),
+        username: typeof entity.username === "string" ? entity.username : undefined,
+        about: typeof full?.about === "string" ? full.about.slice(0, 4096) : undefined,
+        membersCount: Number.isSafeInteger(participantsCount) && participantsCount >= 0 ? participantsCount : undefined,
+        photoUrl,
+        kind: peerType === "user" ? "user" : entity.broadcast ? "channel" : "group",
+        verified: !!entity.verified,
+      };
+    }
+
     case "listDialogs": {
       const dialogs = await client.getDialogs({ limit: 80 });
       return dialogs.map(serializeDialog).filter(Boolean);

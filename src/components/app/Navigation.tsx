@@ -8,7 +8,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
 export type AppSection = "messages" | "stories" | "calls" | "wallet" | "browser" | "profile" | "settings";
@@ -71,7 +71,7 @@ export function NavigationRail({
 }: {
   activeSection: AppSection;
   onSectionChange: (section: AppSection) => void;
-  user?: { firstName?: string; lastName?: string; username?: string } | null;
+  user?: { firstName?: string; lastName?: string; username?: string; photoUrl?: string } | null;
 }) {
   return (
     <aside className="hidden h-full w-[68px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar px-2 py-3 text-sidebar-foreground md:flex">
@@ -106,6 +106,7 @@ export function NavigationRail({
         onClick={() => onSectionChange("profile")}
       >
         <Avatar className="size-9">
+          <AvatarImage src={user?.photoUrl} alt="" />
           <AvatarFallback className="bg-primary/10 font-semibold text-primary">
             {userInitials(user)}
           </AvatarFallback>

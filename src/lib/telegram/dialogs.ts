@@ -20,6 +20,23 @@ export interface DialogItem {
   isMuted: boolean;
 }
 
+export type TelegramProfile = {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  name: string;
+  username?: string;
+  about?: string;
+  membersCount?: number;
+  photoUrl?: string;
+  kind: "user" | "group" | "channel";
+  verified: boolean;
+};
+
+export function getPeerProfile(peer?: TelegramPeerRef): Promise<TelegramProfile> {
+  return requestTelegram<TelegramProfile>("getPeerProfile", peer ? { peer } : { self: true });
+}
+
 export type MediaKind = "photo" | "video" | "document" | "voice" | "sticker" | "gif" | null;
 
 export interface MessageReaction {
