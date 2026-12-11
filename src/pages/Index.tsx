@@ -19,6 +19,7 @@ import { EmptyChat } from "@/components/chat/EmptyChat";
 import { useChatMessages } from "@/hooks/useChatMessages";
 import { useDesktopNotifications } from "@/hooks/useDesktopNotifications";
 import { useDialogs } from "@/hooks/useDialogs";
+import { useDialogPhotos } from "@/hooks/useDialogPhotos";
 import { useTelegram } from "@/hooks/useTelegram";
 import { getPeerProfile, type DialogItem } from "@/lib/telegram/dialogs";
 
@@ -34,7 +35,8 @@ const Index = () => {
     staleTime: 60_000,
     retry: false,
   });
-  const { dialogs, loading: dialogsLoading } = useDialogs(signedIn);
+  const { dialogs: rawDialogs, loading: dialogsLoading } = useDialogs(signedIn);
+  const dialogs = useDialogPhotos(rawDialogs, accountId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<AppSection>("messages");
@@ -170,6 +172,7 @@ const Index = () => {
             notificationsEnabled={notificationsEnabled}
             onNotificationsChange={setNotificationsEnabled}
             onSignOut={() => {
+              queryClient.removeQueries({ queryKey: ["telegram-dialog-photos"] });
               queryClient.removeQueries({ queryKey: ["telegram-profile"] });
               queryClient.removeQueries({ queryKey: ["telegram-config"] });
               void signOut();

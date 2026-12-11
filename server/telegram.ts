@@ -400,8 +400,9 @@ export function serializeDialog(dialog: any) {
   return {
     id: `${peer.type}:${peer.id}`,
     peer,
-    name,
-    lastMessage: messagePreview(dialog.message),
+  name,
+  photoId: entity.photo?.photoId != null ? String(entity.photo.photoId) : undefined,
+  lastMessage: messagePreview(dialog.message),
     lastMessageDate: dialog.message?.date ? Number(dialog.message.date) * 1000 : null,
     unreadCount: Number(dialog.unreadCount || 0),
     isOnline: isUser && entity.status?.className === "UserStatusOnline",

@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { runTelegramAction } from "../../server/telegram-actions";
+import { serializeDialog } from "../../server/telegram";
 
 describe("Telegram profiles", () => {
+  it("includes the profile photo identifier in dialog data", () => {
+    const dialog = serializeDialog({
+      entity: { className: "User", id: 12, accessHash: 34, firstName: "Alex", photo: { photoId: 56 } },
+    });
+    expect(dialog).toMatchObject({ id: "user:12", photoId: "56" });
+  });
+
   it("returns accessible channel details and photo from the signed-in client", async () => {
     const client = {
       getEntity: vi.fn().mockResolvedValue({ id: 42, title: "News", username: "news", broadcast: true, verified: true }),
@@ -21,6 +29,25 @@ describe("Telegram profiles", () => {
     const result = await runTelegramAction(client, "getPeerProfile", { self: true });
     expect(result).toMatchObject({ id: "12", name: "Alex", kind: "user" });
     expect(result.photoUrl).toBeUndefined();
+  });
+
+  it("loads available chat photos without failing the whole batch", async () => {
+    const client = {
+      downloadProfilePhoto: vi.fn()
+        .mockResolvedValueOnce(Buffer.from("photo"))
+        .mockRejectedValueOnce(new Error("Unavailable")),
+    };
+    const peers = [{ type: "user", id: "1", accessHash: "2" }, { type: "group", id: "3" }];
+    await expect(runTelegramAction(client, "getPeerPhotos", { peers })).resolves.toEqual([
+      "data:image/jpeg;base64,cGhvdG8=",
+      null,
+    ]);
+  });
+
+  it("validates every photo peer before accessing Telegram", async () => {
+    const client = { downloadProfilePhoto: vi.fn() };
+    await expect(runTelegramAction(client, "getPeerPhotos", { peers: [{ type: "group", id: "1" }, null] })).rejects.toThrow();
+    expect(client.downloadProfilePhoto).not.toHaveBeenCalled();
   });
 
   it("rejects invalid peer references before accessing Telegram", async () => {

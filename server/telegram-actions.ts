@@ -173,6 +173,25 @@ export async function runTelegramAction(client: any, action: string, payload: an
       return dialogs.map(serializeDialog).filter(Boolean);
     }
 
+    case "getPeerPhotos": {
+      if (!Array.isArray(payload.peers) || payload.peers.length === 0 || payload.peers.length > 8) {
+        throw new Error("Select between 1 and 8 Telegram profiles.");
+      }
+      const peers = payload.peers.map(requirePeer);
+      return Promise.all(peers.map(async (peer) => {
+        try {
+          const photo = await client.downloadProfilePhoto(peer, { isBig: false });
+          if (!photo) return null;
+          const bytes = Buffer.isBuffer(photo) ? photo : Buffer.from(photo);
+          return bytes.length > 0 && bytes.length <= 512 * 1024
+            ? `data:image/jpeg;base64,${bytes.toString("base64")}`
+            : null;
+        } catch {
+          return null;
+        }
+      }));
+    }
+
     case "getHistory": {
       const peer = requirePeer(payload.peer);
       const messages = await client.getMessages(peer, {

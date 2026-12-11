@@ -9,6 +9,7 @@ export interface DialogItem {
   peer: any;
   name: string;
   avatarUrl?: string;
+  photoId?: string;
   lastMessage: string;
   lastMessageDate: Date | null;
   unreadCount: number;
@@ -151,6 +152,10 @@ export function mapMessage(message: any): ChatMessage {
 export async function listDialogs(): Promise<DialogItem[]> {
   const dialogs = await requestTelegram<any[]>("listDialogs");
   return (dialogs || []).map(normalizeDialog);
+}
+
+export function getPeerPhotos(peers: TelegramPeerRef[]): Promise<(string | null)[]> {
+  return requestTelegram<(string | null)[]>("getPeerPhotos", { peers });
 }
 
 export async function getHistory(
