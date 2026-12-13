@@ -9,6 +9,7 @@ import {
   Phone,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Sun,
   UserRound,
   Wallet,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { FagramLogo } from "@/components/FagramLogo";
+import { AiAssistantPage } from "@/components/app/AiAssistantPage";
 import { BrowserPage } from "@/components/app/BrowserPage";
 import { CallOverlay } from "@/components/app/CallOverlay";
 import { CallsPage, type CallMode } from "@/components/app/CallsPage";
@@ -85,6 +87,12 @@ const mobilePreviewFeatures: PreviewFeature[] = [
     label: "Voice & video calls",
     description: "Try the simulated phone and video call controls.",
     icon: Phone,
+  },
+  {
+    section: "ai",
+    label: "AI assistant",
+    description: "Explore private tools for drafting and refining text.",
+    icon: Sparkles,
   },
   {
     section: "profile",
@@ -168,6 +176,8 @@ export default function PreviewPage() {
 
   function renderSection() {
     switch (activeSection) {
+      case "ai":
+        return <AiAssistantPage preview />;
       case "calls":
         return <CallsPage dialogs={[previewContact]} onStartCall={(contact, mode) => setActiveCall({ contact, mode })} />;
       case "wallet":
