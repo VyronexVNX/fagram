@@ -18,6 +18,7 @@ export type PendingTelegramLogin = {
 
 export const SESSION_COOKIE = "fagram_tg_session";
 export const PENDING_LOGIN_COOKIE = "fagram_tg_pending";
+export const ACCOUNT_VAULT_COOKIE = "fagram_tg_accounts";
 
 const COOKIE_PATH = "/api";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -180,6 +181,18 @@ function clearCookie(req: IncomingMessage, res: ServerResponse, name: string) {
   const existing = res.getHeader("Set-Cookie");
   const cookies = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
   res.setHeader("Set-Cookie", [...cookies, cookie]);
+}
+
+export function readAccountVaultSecret(req: IncomingMessage): string | null {
+  return decodeCookie(readCookie(req, ACCOUNT_VAULT_COOKIE));
+}
+
+export function setAccountVaultSecret(req: IncomingMessage, res: ServerResponse, secret: string) {
+  setCookie(req, res, ACCOUNT_VAULT_COOKIE, secret, SESSION_MAX_AGE);
+}
+
+export function clearAccountVaultCookie(req: IncomingMessage, res: ServerResponse) {
+  clearCookie(req, res, ACCOUNT_VAULT_COOKIE);
 }
 
 export function readTelegramSession(req: IncomingMessage): string | null {

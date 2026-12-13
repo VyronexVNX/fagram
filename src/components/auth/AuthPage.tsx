@@ -6,6 +6,7 @@ import { useAppTheme } from "@/components/app/ThemeProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { PhoneLoginFlow } from "./PhoneLoginFlow";
+import { AccountManager } from "@/components/app/AccountManager";
 
 const mobileFeatureHighlights = [
   { label: "Voice/video calls", icon: Phone },
@@ -83,6 +84,8 @@ export function AuthPage({
             </div>
           </div>
         </section>
+
+        <div className="mb-4"><AccountManager /></div>
 
         <motion.div
           initial={{ y: 20, opacity: 0 }}

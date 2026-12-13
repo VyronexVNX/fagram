@@ -20,6 +20,16 @@ describe("Telegram profiles", () => {
     expect(result).toMatchObject({ name: "News", username: "news", about: "Updates", membersCount: 25, kind: "channel", verified: true, photoUrl: "data:image/jpeg;base64,cGhvdG8=" });
   });
 
+  it("returns profile details made available by Telegram", async () => {
+    const client = {
+      getEntity: vi.fn().mockResolvedValue({ id: 12, firstName: "Alex", lastName: "Lee", username: "alex", phone: "123456", premium: true, status: { className: "UserStatusOffline", wasOnline: 1700000000 }, usernames: [{ username: "alex", active: true }, { username: "alex2", active: true }, { username: "hidden", active: false }] }),
+      invoke: vi.fn().mockResolvedValue({ fullUser: { about: "Hello", birthday: { day: 5, month: 4 }, commonChatsCount: 3 } }),
+      downloadProfilePhoto: vi.fn().mockResolvedValue(null),
+    };
+    const result = await runTelegramAction(client, "getPeerProfile", { peer: { type: "user", id: "12", accessHash: "34" } });
+    expect(result).toMatchObject({ firstName: "Alex", lastName: "Lee", username: "alex", usernames: ["alex", "alex2"], phone: "123456", premium: true, about: "Hello", birthday: { day: 5, month: 4 }, commonChatsCount: 3, status: { kind: "offline", wasOnline: 1700000000 } });
+  });
+
   it("keeps basic profile visible when optional details are unavailable", async () => {
     const client = {
       getEntity: vi.fn().mockResolvedValue({ id: 12, firstName: "Alex" }),

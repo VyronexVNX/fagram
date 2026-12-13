@@ -27,11 +27,18 @@ export type TelegramProfile = {
   lastName?: string;
   name: string;
   username?: string;
+  usernames?: string[];
+  phone?: string;
   about?: string;
+  birthday?: { day: number; month: number; year?: number };
+  status?: { kind: "online" | "offline" | "recently" | "lastWeek" | "lastMonth"; wasOnline?: number };
+  commonChatsCount?: number;
   membersCount?: number;
   photoUrl?: string;
   kind: "user" | "group" | "channel";
   verified: boolean;
+  premium?: boolean;
+  bot?: boolean;
 };
 
 export function getPeerProfile(peer?: TelegramPeerRef): Promise<TelegramProfile> {

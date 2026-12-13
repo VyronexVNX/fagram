@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { AtSign, ExternalLink, Info, UsersRound } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPeerProfile, type DialogItem } from "@/lib/telegram/dialogs";
+import { ProfileDetails } from "@/components/app/ProfileDetails";
 
 type Props = { dialog: DialogItem; accountId: string; open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -28,13 +29,13 @@ export function PeerProfileDialog({ dialog, accountId, open, onOpenChange }: Pro
           <Avatar className="size-20"><AvatarImage src={data?.photoUrl || dialog.avatarUrl} alt={`${name} profile photo`} /><AvatarFallback className="bg-primary text-2xl font-semibold text-primary-foreground">{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
           <DialogTitle className="pt-2 font-display text-xl">{name}</DialogTitle>
           <DialogDescription>{label}{data?.membersCount !== undefined ? ` · ${data.membersCount.toLocaleString()} ${kind === "channel" ? "subscribers" : "members"}` : ""}</DialogDescription>
-          {data?.verified && <Badge variant="secondary">Verified by Telegram</Badge>}
+          <div className="flex flex-wrap justify-center gap-2">{data?.verified && <Badge variant="secondary">Verified by Telegram</Badge>}{data?.premium && <Badge variant="secondary">Telegram Premium</Badge>}{data?.bot && <Badge variant="secondary">Bot</Badge>}</div>
         </DialogHeader>
         {isLoading ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">Loading profile details…</p> : isError ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">Some profile details could not be loaded. Try again later.</p> : (
           <div className="flex flex-col gap-4 pt-2">
-            {data?.about && <div className="flex gap-3 rounded-2xl border border-border p-4"><Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" /><div><p className="text-xs text-muted-foreground">About</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{data.about}</p></div></div>}
-            {username && <div className="flex items-center gap-3 rounded-2xl border border-border p-4"><AtSign className="size-4 shrink-0 text-primary" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Username</p><p className="mt-1 truncate text-sm">@{username}</p></div><Button asChild variant="ghost" size="icon"><a href={`https://t.me/${encodeURIComponent(username)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name} on Telegram`}><ExternalLink aria-hidden="true" /></a></Button></div>}
-            {!data?.about && !username && <p className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground"><UsersRound className="size-4" aria-hidden="true" />No additional public details available.</p>}
+            {username && <Button asChild variant="outline"><a href={`https://t.me/${encodeURIComponent(username)}`} target="_blank" rel="noopener noreferrer">View on Telegram <ExternalLink aria-hidden="true" /></a></Button>}
+            {data && <ProfileDetails profile={data} />}
+            <p className="text-xs leading-relaxed text-muted-foreground">Details shown depend on this profile’s Telegram privacy settings.</p>
           </div>
         )}
       </DialogContent>

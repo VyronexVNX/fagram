@@ -28,7 +28,7 @@ const Index = () => {
   const signedIn = status === "signed_in";
   const queryClient = useQueryClient();
   const accountId = signedIn ? String(me?.id || "") : "";
-  const { data: accountProfile } = useQuery({
+  const { data: accountProfile, isLoading: profileLoading, isError: profileError } = useQuery({
     queryKey: ["telegram-profile", accountId, "self"],
     queryFn: () => getPeerProfile(),
     enabled: !!accountId,
@@ -164,7 +164,7 @@ const Index = () => {
       case "browser":
         return <BrowserPage />;
       case "profile":
-        return <ProfilePage user={{ ...me, ...accountProfile }} />;
+        return <ProfilePage user={{ ...me, ...accountProfile }} loading={profileLoading} error={profileError} />;
       case "settings":
         return (
           <SettingsPage

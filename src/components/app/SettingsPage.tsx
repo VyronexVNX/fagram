@@ -5,6 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { useAppTheme, type AccentChoice, type ThemeChoice } from "./ThemeProvider";
 import { TelegramConfigSettings } from "./TelegramConfigSettings";
+import { AccountManager } from "./AccountManager";
 
 const themes = [
   { id: "dark", label: "Black", description: "True black", icon: Moon },
@@ -80,6 +81,7 @@ export function SettingsPage({ accountId = "", notificationsEnabled, onNotificat
           <p className="text-xs leading-relaxed text-muted-foreground">This preference lasts for the current session.</p>
         </section>
 
+        {!preview && accountId && <AccountManager currentId={accountId} signedIn />}
         {!preview && accountId && <TelegramConfigSettings accountId={accountId} />}
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">

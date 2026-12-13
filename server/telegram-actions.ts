@@ -127,7 +127,7 @@ export async function runTelegramAction(client: any, action: string, payload: an
       const inputPeer = requirePeer(ref);
       const entity = await client.getEntity(inputPeer);
       const peerType = isSelf ? "user" : ref?.type;
-      let full: { about?: unknown; participantsCount?: unknown; participants?: { participants?: unknown[] } } | null = null;
+      let full: { about?: unknown; participantsCount?: unknown; participants?: { participants?: unknown[] }; commonChatsCount?: unknown; birthday?: { day?: unknown; month?: unknown; year?: unknown } } | null = null;
       try {
         if (peerType === "user") {
           const user = isSelf
@@ -154,17 +154,41 @@ export async function runTelegramAction(client: any, action: string, payload: an
         // A missing or inaccessible profile photo should not hide the profile.
       }
       const participantsCount = Number(full?.participantsCount ?? full?.participants?.participants?.length);
+      const commonChatsCount = Number(full?.commonChatsCount);
+      const day = Number(full?.birthday?.day);
+      const month = Number(full?.birthday?.month);
+      const year = Number(full?.birthday?.year);
+      const birthdayDate = new Date(Date.UTC(Number.isInteger(year) && year >= 1 && year <= 9999 ? year : 2000, month - 1, day));
+      const birthday = Number.isInteger(day) && Number.isInteger(month) && month >= 1 && month <= 12 && day >= 1 && birthdayDate.getUTCMonth() === month - 1 && birthdayDate.getUTCDate() === day
+        ? { day, month, ...(Number.isInteger(year) && year >= 1 && year <= 9999 ? { year } : {}) }
+        : undefined;
+      const statusKinds: Record<string, "online" | "offline" | "recently" | "lastWeek" | "lastMonth"> = {
+        UserStatusOnline: "online", UserStatusOffline: "offline", UserStatusRecently: "recently", UserStatusLastWeek: "lastWeek", UserStatusLastMonth: "lastMonth",
+      };
+      const statusKind = statusKinds[entity.status?.className];
+      const wasOnline = Number(entity.status?.wasOnline);
+      const status = statusKind ? { kind: statusKind, ...(statusKind === "offline" && Number.isSafeInteger(wasOnline) && wasOnline > 0 ? { wasOnline } : {}) } : undefined;
+      const usernames = Array.isArray(entity.usernames)
+        ? entity.usernames.filter((item: any) => item?.active && typeof item.username === "string").map((item: any) => item.username).slice(0, 20)
+        : [];
       return {
         id: String(entity.id ?? ""),
         firstName: String(entity.firstName || ""),
         lastName: String(entity.lastName || ""),
         name: String(entity.title || [entity.firstName, entity.lastName].filter(Boolean).join(" ") || entity.username || "Telegram profile"),
         username: typeof entity.username === "string" ? entity.username : undefined,
+        usernames,
+        phone: peerType === "user" && typeof entity.phone === "string" ? entity.phone : undefined,
         about: typeof full?.about === "string" ? full.about.slice(0, 4096) : undefined,
+        birthday: peerType === "user" ? birthday : undefined,
+        status: peerType === "user" ? status : undefined,
+        commonChatsCount: peerType === "user" && Number.isSafeInteger(commonChatsCount) && commonChatsCount >= 0 ? commonChatsCount : undefined,
         membersCount: Number.isSafeInteger(participantsCount) && participantsCount >= 0 ? participantsCount : undefined,
         photoUrl,
         kind: peerType === "user" ? "user" : entity.broadcast ? "channel" : "group",
         verified: !!entity.verified,
+        premium: peerType === "user" && !!entity.premium,
+        bot: peerType === "user" && !!entity.bot,
       };
     }
 
