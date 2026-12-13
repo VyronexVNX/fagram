@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { FagramLogo } from "@/components/FagramLogo";
 import { AuthPage } from "@/components/auth/AuthPage";
+import { AiAssistantPage } from "@/components/app/AiAssistantPage";
 import { BrowserPage } from "@/components/app/BrowserPage";
 import { CallOverlay } from "@/components/app/CallOverlay";
 import { CallsPage, type CallMode } from "@/components/app/CallsPage";
@@ -182,6 +183,8 @@ const Index = () => {
 
   function renderSection() {
     switch (activeSection) {
+      case "ai":
+        return <AiAssistantPage />;
       case "stories":
         return <StoriesPage />;
       case "calls":

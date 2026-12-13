@@ -1,8 +1,0 @@
-{
-	"appId": "com.vyronex.fagram",
-	"appName": "Fagram",
-	"webDir": "dist",
-	"server": {
-		"url": "https://fagram.vercel.app"
-	}
-}
