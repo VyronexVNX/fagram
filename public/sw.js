@@ -34,6 +34,49 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data?.json() ?? {};
+  } catch {
+    payload = { body: event.data?.text() ?? "You have a new message." };
+  }
+
+  const title = typeof payload.title === "string" ? payload.title.slice(0, 80) : "Fagram";
+  const body = typeof payload.body === "string" ? payload.body.slice(0, 160) : "You have a new message.";
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: "/fagram-icon-192.png",
+    badge: "/fagram-icon-192.png",
+    tag: `fagram:${String(payload.peerId ?? "messages").slice(0, 64)}`,
+    data: { url: "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const appWindow = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (appWindow) {
+      await appWindow.focus();
+      return;
+    }
+    await self.clients.openWindow(new URL("/", self.location.origin).href);
+  })());
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const subscription = event.newSubscription;
+  if (!subscription) return;
+  event.waitUntil(fetch("/api/telegram-push", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "register", subscription: subscription.toJSON() }),
+  }));
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;

@@ -66,6 +66,7 @@
     "tailwindcss-animate": "^1.0.7",
     "telegram": "^2.26.22",
     "vaul": "^0.9.9",
+    "web-push": "^4.0.0",
     "ws": "^8.22.1",
     "zod": "^3.25.76"
   },
@@ -79,6 +80,7 @@
     "@types/node": "^22.16.5",
     "@types/react": "^18.3.23",
     "@types/react-dom": "^18.3.7",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react-swc": "^3.11.0",
     "autoprefixer": "^10.4.21",

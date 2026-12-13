@@ -1,11 +1,11 @@
 import {
-  CircleDot,
-  Globe2,
-  MessageSquare,
-  Phone,
-  Settings2,
+  Activity,
+  Globe,
+  MessagesSquare,
+  PhoneCall,
+  SlidersHorizontal,
   UserRound,
-  Wallet,
+  WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,13 +20,13 @@ type NavigationItem = {
 };
 
 const navigationItems: NavigationItem[] = [
-  { id: "messages", label: "Chats", icon: MessageSquare },
-  { id: "stories", label: "Status", icon: CircleDot },
-  { id: "calls", label: "Calls", icon: Phone },
-  { id: "wallet", label: "Wallet", icon: Wallet },
-  { id: "browser", label: "Browser", icon: Globe2 },
+  { id: "messages", label: "Chats", icon: MessagesSquare },
+  { id: "stories", label: "Status", icon: Activity },
+  { id: "calls", label: "Calls", icon: PhoneCall },
+  { id: "wallet", label: "Wallet", icon: WalletCards },
+  { id: "browser", label: "Browser", icon: Globe },
   { id: "profile", label: "Profile", icon: UserRound },
-  { id: "settings", label: "Settings", icon: Settings2 },
+  { id: "settings", label: "Settings", icon: SlidersHorizontal },
 ];
 
 function userInitials(user?: { firstName?: string; lastName?: string; username?: string } | null) {
@@ -58,7 +58,7 @@ function NavButton({
       title={compact ? undefined : item.label}
       onClick={onClick}
     >
-      <Icon aria-hidden="true" />
+      <Icon aria-hidden="true" strokeWidth={1.75} />
       {compact ? <span className="truncate leading-none">{item.label}</span> : <span className="sr-only">{item.label}</span>}
     </Button>
   );
@@ -83,7 +83,7 @@ export function NavigationRail({
         aria-label="Open chats"
         onClick={() => onSectionChange("messages")}
       >
-        <MessageSquare aria-hidden="true" />
+        <MessagesSquare aria-hidden="true" strokeWidth={1.75} />
       </Button>
       <nav className="mt-6 flex flex-1 flex-col items-center gap-2" aria-label="Main navigation">
         {navigationItems.map((item) => (
