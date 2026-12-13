@@ -103,11 +103,52 @@ export interface StickerItem {
   id: string;
   emoji: string;
   setName?: string;
+  isCustomEmoji?: boolean;
+  sourceEmoji?: string;
   isAnimated: boolean;
   isVideo: boolean;
   w?: number;
   h?: number;
   doc: any;
+}
+
+export type EmojiScope = "emoji" | "status" | "profile";
+
+export interface EmojiGroup {
+  title: string;
+  iconEmojiId: string;
+  emoticons: string[];
+}
+
+export interface EmojiGroupsResponse {
+  hash: number;
+  groups: EmojiGroup[];
+  notModified?: boolean;
+}
+
+export interface EmojiDocumentsResponse {
+  hash: string;
+  stickers: StickerItem[];
+  notModified?: boolean;
+}
+
+export interface GifResult {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  thumbnail?: string;
+}
+
+export interface StickerPreview {
+  id: string;
+  url: string;
+}
+
+export interface GifResultsResponse {
+  queryId: string;
+  nextOffset: string;
+  results: GifResult[];
 }
 
 const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
@@ -296,15 +337,72 @@ export async function getStickers(cap = 300): Promise<StickerItem[]> {
   return requestTelegram<StickerItem[]>("getStickers", { limit: cap });
 }
 
+export function getEmojiGroups(scope: EmojiScope, hash = 0): Promise<EmojiGroupsResponse> {
+  return requestTelegram<EmojiGroupsResponse>("getEmojiGroups", { scope, hash });
+}
+
+export function getEmojiStickers(hash = "0"): Promise<EmojiDocumentsResponse> {
+  return requestTelegram<EmojiDocumentsResponse>("getEmojiStickers", { hash });
+}
+
+export function getStickerCategory(emoticon: string, hash = "0"): Promise<EmojiDocumentsResponse> {
+  return requestTelegram<EmojiDocumentsResponse>("getStickerCategory", { emoticon, hash });
+}
+
+export function getCustomEmoji(emoticon: string, hash = "0"): Promise<EmojiDocumentsResponse> {
+  return requestTelegram<EmojiDocumentsResponse>("getCustomEmoji", { emoticon, hash });
+}
+
+export function getGifResults(peer: any, query: string, offset = ""): Promise<GifResultsResponse> {
+  return requestTelegram<GifResultsResponse>("getGifResults", { peer, query, offset });
+}
+
+export async function sendGif(peer: any, queryId: string, resultId: string): Promise<void> {
+  await requestTelegram("sendGif", { peer, queryId, resultId });
+}
+
+export async function sendCustomEmoji(peer: any, emoji: string, documentId: string): Promise<ChatMessage> {
+  const result = await requestTelegram("sendCustomEmoji", { peer, emoji, documentId });
+  return { ...normalizeMessage(result), senderId: "me", out: true };
+}
+
+export async function setEmojiStatus(documentId: string | null): Promise<void> {
+  await requestTelegram("setEmojiStatus", { documentId });
+}
+
+export async function setProfileEmoji(documentId: string): Promise<void> {
+  await requestTelegram("setProfileEmoji", { documentId });
+}
+
 export async function downloadStickerThumb(sticker: StickerItem): Promise<string | undefined> {
   try {
     const result = await requestTelegram<{ base64: string; mimeType: string } | null>("downloadStickerThumb", {
       stickerId: sticker.id,
+      sourceEmoji: sticker.sourceEmoji,
+      isCustomEmoji: sticker.isCustomEmoji,
     });
     if (!result?.base64) return;
     return URL.createObjectURL(base64ToBlob(result.base64, result.mimeType));
   } catch {
     return undefined;
+  }
+}
+
+export async function downloadStickerThumbnails(stickers: StickerItem[]): Promise<StickerPreview[]> {
+  if (stickers.length === 0) return [];
+  const first = stickers[0];
+  try {
+    const result = await requestTelegram<{ thumbnails: Array<{ id: string; base64: string; mimeType: string }> }>("downloadStickerThumbnails", {
+      ids: stickers.slice(0, 20).map((sticker) => sticker.id),
+      sourceEmoji: first.sourceEmoji,
+      isCustomEmoji: first.isCustomEmoji === true,
+    });
+    return (result.thumbnails || []).map((item) => ({
+      id: item.id,
+      url: `data:${item.mimeType};base64,${item.base64}`,
+    }));
+  } catch {
+    return [];
   }
 }
 

@@ -5,11 +5,28 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProfileDetails } from "@/components/app/ProfileDetails";
+import { TelegramMediaPicker } from "@/components/chat/TelegramMediaPicker";
 import type { TelegramProfile } from "@/lib/telegram/dialogs";
 
 type ProfileUser = Omit<Partial<TelegramProfile>, "id"> & { id?: string | number };
 
-export function ProfilePage({ user, preview = false, loading = false, error = false }: { user: ProfileUser; preview?: boolean; loading?: boolean; error?: boolean }) {
+type ProfilePageProps = {
+  user: ProfileUser;
+  preview?: boolean;
+  loading?: boolean;
+  error?: boolean;
+  onSetEmojiStatus?: (documentId: string | null) => Promise<void> | void;
+  onSetProfileEmoji?: (documentId: string) => Promise<void> | void;
+};
+
+export function ProfilePage({
+  user,
+  preview = false,
+  loading = false,
+  error = false,
+  onSetEmojiStatus,
+  onSetProfileEmoji,
+}: ProfilePageProps) {
   const [copied, setCopied] = useState(false);
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Telegram user";
   const username = preview ? undefined : user.username?.replace(/^@/, "");
@@ -38,12 +55,24 @@ export function ProfilePage({ user, preview = false, loading = false, error = fa
             <div className="flex flex-wrap gap-2">{user.verified && <Badge variant="secondary">Verified</Badge>}{user.premium && <Badge variant="secondary">Telegram Premium</Badge>}{user.bot && <Badge variant="secondary">Bot</Badge>}</div>
           </div>
         </section>
+        {!preview && (
+          <section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:p-7">
+            <div>
+              <h2 className="font-display font-semibold">Emoji appearance</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Browse Telegram categories to set an emoji status or emoji profile photo.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <TelegramMediaPicker mode="status" onSetEmojiStatus={onSetEmojiStatus} />
+              <TelegramMediaPicker mode="profile" onSetProfileEmoji={onSetProfileEmoji} />
+            </div>
+          </section>
+        )}
         <section className="flex flex-col gap-1 rounded-3xl border border-border bg-card p-5 sm:p-7">
           <div className="flex items-center gap-3 pb-4"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><h2 className="font-display font-semibold">Account details</h2><p className="text-xs leading-relaxed text-muted-foreground">Managed through your Telegram account</p></div><Button type="button" variant="ghost" size="icon" onClick={copyUserId} disabled={!userId} aria-label="Copy Telegram ID">{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}</Button></div>
           {loading && <p role="status" className="pb-3 text-sm text-muted-foreground">Loading your profile details…</p>}
           {error && <p role="status" className="pb-3 text-sm text-muted-foreground">Some profile details could not be loaded. Try again later.</p>}
           <ProfileDetails profile={user} preview={preview} self />
-          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">Details depend on what Telegram makes available. To change your profile, update it in Telegram.</p>
+          <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">Details depend on what Telegram makes available. Personal details remain managed in Telegram; use Emoji appearance above for category-based status and profile-photo choices.</p>
         </section>
       </div>
     </div>

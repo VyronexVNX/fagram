@@ -7,7 +7,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
-import type { MediaKind } from "@/lib/telegram/dialogs";
+import { TelegramMediaPicker } from "./TelegramMediaPicker";
+import type { MediaKind, StickerItem } from "@/lib/telegram/dialogs";
 
 interface Message {
   id: string;
@@ -33,6 +34,7 @@ interface ChatAreaProps {
   isOnline: boolean;
   isGroup?: boolean;
   chatKind?: "user" | "group" | "channel";
+  peer?: { type?: string; id?: string } | null;
   onOpenProfile?: () => void;
   messages: Message[];
   currentUserId: string;
@@ -41,6 +43,9 @@ interface ChatAreaProps {
   onSendMessage: (content: string, replyToId?: string) => void;
   onSendAttachment?: (file: File, caption?: string, replyToId?: string) => void;
   onSendVoice?: (file: File, duration: number, replyToId?: string) => void;
+  onSendSticker?: (sticker: StickerItem) => void;
+  onSendCustomEmoji?: (emoji: string, documentId: string) => void;
+  onSendGif?: (queryId: string, resultId: string) => void;
   onEditMessage?: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
   onDeleteMessage?: (messageId: string) => void;
   onReact?: (messageId: string, emoji: string) => void;
@@ -75,6 +80,7 @@ export function ChatArea({
   isOnline,
   isGroup,
   chatKind,
+  peer,
   onOpenProfile,
   messages,
   currentUserId,
@@ -83,6 +89,9 @@ export function ChatArea({
   onSendMessage,
   onSendAttachment,
   onSendVoice,
+  onSendSticker,
+  onSendCustomEmoji,
+  onSendGif,
   onEditMessage,
   onDeleteMessage,
   onReact,
@@ -432,6 +441,14 @@ export function ChatArea({
         )}
 
         <div className="flex items-center gap-2">
+          <TelegramMediaPicker
+            peer={peer}
+            disabled={isRecording || !!editingMessage}
+            onSelectEmoji={(emoji) => setNewMessage((current) => `${current}${emoji}`)}
+            onSelectSticker={(sticker) => onSendSticker?.(sticker)}
+            onSelectCustomEmoji={(emoji, documentId) => onSendCustomEmoji?.(emoji, documentId)}
+            onSelectGif={(queryId, resultId) => onSendGif?.(queryId, resultId)}
+          />
           <input
             ref={fileInputRef}
             type="file"

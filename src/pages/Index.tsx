@@ -20,7 +20,7 @@ import { useChatMessages } from "@/hooks/useChatMessages";
 import { useDialogs } from "@/hooks/useDialogs";
 import { useDialogPhotos } from "@/hooks/useDialogPhotos";
 import { useTelegram } from "@/hooks/useTelegram";
-import { getPeerProfile, type DialogItem } from "@/lib/telegram/dialogs";
+import { getPeerProfile, setEmojiStatus, setProfileEmoji, type DialogItem } from "@/lib/telegram/dialogs";
 import { disableWebPush, enableWebPush, getWebPushEnabled } from "@/lib/web-push";
 
 const Index = () => {
@@ -65,6 +65,9 @@ const Index = () => {
     send,
     sendAttachment,
     sendVoice,
+    sendSticker,
+    sendCustomEmoji,
+    sendGif,
     edit,
     remove,
     react,
@@ -149,6 +152,7 @@ const Index = () => {
       isOnline={selected.isOnline}
       isGroup={selected.isGroup || selected.isChannel}
       chatKind={selected.isChannel ? "channel" : selected.isGroup ? "group" : "user"}
+      peer={selected.peer}
       onOpenProfile={() => setProfileOpen(true)}
       messages={chatMessages}
       currentUserId={currentUserId}
@@ -157,6 +161,9 @@ const Index = () => {
       onSendMessage={send}
       onSendAttachment={sendAttachment}
       onSendVoice={sendVoice}
+      onSendSticker={sendSticker}
+      onSendCustomEmoji={sendCustomEmoji}
+      onSendGif={sendGif}
       onEditMessage={edit}
       onDeleteMessage={remove}
       onReact={react}
@@ -184,7 +191,15 @@ const Index = () => {
       case "browser":
         return <BrowserPage />;
       case "profile":
-        return <ProfilePage user={{ ...me, ...accountProfile }} loading={profileLoading} error={profileError} />;
+        return (
+          <ProfilePage
+            user={{ ...me, ...accountProfile }}
+            loading={profileLoading}
+            error={profileError}
+            onSetEmojiStatus={setEmojiStatus}
+            onSetProfileEmoji={setProfileEmoji}
+          />
+        );
       case "settings":
         return (
           <SettingsPage

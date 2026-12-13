@@ -70,42 +70,130 @@ function safeFilename(value: unknown) {
   return name || "attachment";
 }
 
-function documentAttributes(attributes: any[] = []) {
-  return attributes.map((attribute) => {
+type SerializedTelegramSticker = {
+  id: string;
+  emoji: string;
+  setName?: string;
+  isCustomEmoji: boolean;
+  isAnimated: boolean;
+  isVideo: boolean;
+  w?: number;
+  h?: number;
+  sourceEmoji?: string;
+  doc: {
+    id: string;
+    accessHash: string;
+    fileReference: string;
+    dcId: number;
+    mimeType: string;
+    size: number;
+    attributes: Array<Record<string, unknown>>;
+  };
+};
+
+function documentAttributes(attributes: unknown) {
+  return asRecordArray(attributes).map((attribute) => {
     const result: Record<string, unknown> = { className: attribute.className };
     for (const key of ["alt", "fileName", "duration", "voice", "title", "w", "h"]) {
       if (attribute[key] !== undefined) result[key] = attribute[key];
     }
-    if (attribute.stickerset?.shortName) {
-      result.stickerset = { shortName: attribute.stickerset.shortName };
-    }
+    const stickerSet = asRecord(attribute.stickerset);
+    if (typeof stickerSet.shortName === "string") result.stickerset = { shortName: stickerSet.shortName };
     return result;
   });
 }
 
-function serializeSticker(document: any) {
-  const attributes = Array.isArray(document?.attributes) ? document.attributes : [];
-  const stickerAttribute = attributes.find((attribute: any) => attribute.className === "DocumentAttributeSticker");
-  if (!document || !stickerAttribute) return null;
-  const sizeAttribute = attributes.find((attribute: any) => attribute.className === "DocumentAttributeImageSize");
+function serializeSticker(value: unknown): SerializedTelegramSticker | null {
+  const document = asRecord(value);
+  const attributes = asRecordArray(document.attributes);
+  const stickerAttribute = attributes.find((attribute) => attribute.className === "DocumentAttributeSticker");
+  const customEmojiAttribute = attributes.find((attribute) => attribute.className === "DocumentAttributeCustomEmoji");
+  if (!stickerAttribute && !customEmojiAttribute) return null;
+  const sizeAttribute = attributes.find((attribute) => attribute.className === "DocumentAttributeImageSize");
+  const stickerSet = asRecord(stickerAttribute?.stickerset);
+  const customEmojiSet = asRecord(customEmojiAttribute?.stickerset);
+  const fileReference = Buffer.isBuffer(document.fileReference)
+    ? document.fileReference
+    : Array.isArray(document.fileReference)
+      ? Buffer.from(document.fileReference.filter((byte): byte is number => typeof byte === "number"))
+      : Buffer.alloc(0);
+  const setName = stickerSet.shortName || customEmojiSet.shortName;
   return {
-    id: String(document.id),
-    emoji: stickerAttribute.alt || "Sticker",
-    setName: stickerAttribute.stickerset?.shortName,
-    isAnimated: attributes.some((attribute: any) => attribute.className === "DocumentAttributeAnimated"),
-    isVideo: attributes.some((attribute: any) => attribute.className === "DocumentAttributeVideo"),
-    w: sizeAttribute?.w,
-    h: sizeAttribute?.h,
+    id: String(document.id ?? ""),
+    emoji: String(stickerAttribute?.alt || customEmojiAttribute?.alt || "Sticker"),
+    ...(typeof setName === "string" ? { setName } : {}),
+    isCustomEmoji: !!customEmojiAttribute,
+    isAnimated: attributes.some((attribute) => attribute.className === "DocumentAttributeAnimated"),
+    isVideo: attributes.some((attribute) => attribute.className === "DocumentAttributeVideo"),
+    ...(typeof sizeAttribute?.w === "number" ? { w: sizeAttribute.w } : {}),
+    ...(typeof sizeAttribute?.h === "number" ? { h: sizeAttribute.h } : {}),
     doc: {
-      id: String(document.id),
-      accessHash: String(document.accessHash),
-      fileReference: Buffer.from(document.fileReference || []).toString("base64"),
+      id: String(document.id ?? ""),
+      accessHash: String(document.accessHash ?? ""),
+      fileReference: fileReference.toString("base64"),
       dcId: Number(document.dcId || 0),
       mimeType: String(document.mimeType || "application/octet-stream"),
       size: Number(document.size || 0),
       attributes: documentAttributes(attributes),
     },
   };
+}
+
+function safeEmoji(value: unknown) {
+  if (typeof value !== "string" || !value.trim() || value.length > 32) {
+    throw new Error("Choose a valid Telegram emoji.");
+  }
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (code < 32 || (code >= 127 && code <= 159)) throw new Error("Choose a valid Telegram emoji.");
+  }
+  return value;
+}
+
+
+function safeHash(value: unknown) {
+  const hash = Number(value ?? 0);
+  if (!Number.isInteger(hash) || hash < 0 || hash > 2_147_483_647) throw new Error("The Telegram category hash is invalid.");
+  return hash;
+}
+
+function safeLong(value: unknown, label = "Telegram document", allowZero = false) {
+  const text = String(value ?? (allowZero ? "0" : ""));
+  const pattern = allowZero ? /^(?:0|[1-9]\d{0,18})$/ : /^[1-9]\d{0,18}$/;
+  if (!pattern.test(text)) throw new Error(`The ${label} ID is invalid.`);
+  const parsed = bigInt(text);
+  if (parsed.greater(bigInt("9223372036854775807"))) throw new Error(`The ${label} ID is invalid.`);
+  return parsed;
+}
+
+function safeSignedLong(value: unknown, label: string) {
+  const text = String(value ?? "0");
+  if (!/^-?(?:0|[1-9]\d{0,18})$/.test(text)) throw new Error(`The ${label} is invalid.`);
+  const parsed = bigInt(text);
+  if (parsed.greater(bigInt("9223372036854775807")) || parsed.lesser(bigInt("-9223372036854775808"))) {
+    throw new Error(`The ${label} is invalid.`);
+  }
+  return parsed;
+}
+
+function serializeEmojiGroups(value: unknown, previousHash: number) {
+  const result = asRecord(value);
+  if (String(result.className || "").includes("NotModified")) return { notModified: true, hash: previousHash, groups: [] };
+  return {
+    hash: safeHash(result.hash ?? previousHash),
+    groups: asRecordArray(result.groups).slice(0, 100).map((group) => ({
+      title: String(group.title || "Emoji").slice(0, 80),
+      iconEmojiId: String(group.iconEmojiId || ""),
+      emoticons: Array.isArray(group.emoticons)
+        ? group.emoticons.filter((emoji): emoji is string => typeof emoji === "string" && emoji.length > 0 && emoji.length <= 32).slice(0, 200)
+        : [],
+    })),
+  };
+}
+
+function serializeDocumentList(documents: unknown): SerializedTelegramSticker[] {
+  return asRecordArray(documents).slice(0, 100).map(serializeSticker)
+    .filter((sticker): sticker is SerializedTelegramSticker => sticker !== null);
 }
 
 export async function runTelegramAction(client: any, action: string, payload: any = {}): Promise<any> {
@@ -202,7 +290,7 @@ export async function runTelegramAction(client: any, action: string, payload: an
         throw new Error("Select between 1 and 8 Telegram profiles.");
       }
       const peers = payload.peers.map(requirePeer);
-      return Promise.all(peers.map(async (peer) => {
+      return Promise.all(peers.map(async (peer: unknown) => {
         try {
           const photo = await client.downloadProfilePhoto(peer, { isBig: false });
           if (!photo) return null;
@@ -326,6 +414,17 @@ export async function runTelegramAction(client: any, action: string, payload: an
       return serializeMessage(result);
     }
 
+    case "sendCustomEmoji": {
+      const emoji = safeEmoji(payload.emoji);
+      const documentId = safeLong(payload.documentId);
+      const result = await client.sendMessage(requirePeer(payload.peer), {
+        message: emoji,
+        formattingEntities: [new Api.MessageEntityCustomEmoji({ offset: 0, length: emoji.length, documentId })],
+        ...(payload.replyToId ? { replyTo: safeMessageId(payload.replyToId) } : {}),
+      });
+      return serializeMessage(result);
+    }
+
     case "editMessageText": {
       const text = String(payload.text || "");
       const { messageLengthMax } = await getTelegramConfig(client);
@@ -390,6 +489,133 @@ export async function runTelegramAction(client: any, action: string, payload: an
       return serializeMessage(result);
     }
 
+    case "getEmojiGroups": {
+      const scope = payload.scope === "status" ? "status" : payload.scope === "profile" ? "profile" : "emoji";
+      const hash = safeHash(payload.hash);
+      const request = scope === "status"
+        ? new Api.messages.GetEmojiStatusGroups({ hash })
+        : scope === "profile"
+          ? new Api.messages.GetEmojiProfilePhotoGroups({ hash })
+          : new Api.messages.GetEmojiGroups({ hash });
+      return serializeEmojiGroups(await client.invoke(request), hash);
+    }
+
+    case "getEmojiStickers": {
+      const hash = safeSignedLong(payload.hash, "emoji sticker hash");
+      const result = await client.invoke(new Api.messages.GetEmojiStickers({ hash }));
+      if (String(result?.className || "").includes("NotModified")) {
+        return { notModified: true, hash: String(hash), stickers: [] };
+      }
+      return {
+        hash: String(result?.hash ?? hash),
+        stickers: serializeDocumentList(result?.documents),
+      };
+    }
+
+    case "getStickerCategory": {
+      const emoticon = safeEmoji(payload.emoticon);
+      const hash = safeSignedLong(payload.hash, "sticker category hash");
+      const result = await client.invoke(new Api.messages.GetStickers({ emoticon, hash }));
+      if (String(result?.className || "").includes("NotModified")) {
+        return { notModified: true, hash: String(hash), stickers: [] };
+      }
+      return {
+        hash: String(result?.hash ?? hash),
+        stickers: serializeDocumentList(result?.stickers).map((sticker) => ({ ...sticker, sourceEmoji: emoticon })),
+      };
+    }
+
+    case "getCustomEmoji": {
+      const emoticon = safeEmoji(payload.emoticon);
+      const hash = safeSignedLong(payload.hash, "custom emoji hash");
+      const search = await client.invoke(new Api.messages.SearchCustomEmoji({ emoticon, hash }));
+      if (String(search?.className || "").includes("NotModified")) {
+        return { notModified: true, hash: String(hash), stickers: [] };
+      }
+      const documentIds = Array.isArray(search?.documentId) ? search.documentId.slice(0, 100) : [];
+      if (documentIds.length === 0) return { hash: String(search?.hash ?? hash), stickers: [] };
+      const documents = await client.invoke(new Api.messages.GetCustomEmojiDocuments({
+        documentId: documentIds.map((id: unknown) => bigInt(String(id))),
+      }));
+      return {
+        hash: String(search?.hash ?? hash),
+        stickers: serializeDocumentList(documents).map((sticker) => ({ ...sticker, sourceEmoji: emoticon })),
+      };
+    }
+
+    case "getGifResults": {
+      const query = typeof payload.query === "string" ? payload.query.trim().slice(0, 64) : "";
+      const offset = typeof payload.offset === "string" ? payload.offset.slice(0, 128) : "";
+      const result = await client.invoke(new Api.messages.GetInlineBotResults({
+        bot: await client.getInputEntity("@gif"),
+        peer: requirePeer(payload.peer),
+        query,
+        offset,
+      }));
+      let previewBytes = 0;
+      const results = await Promise.all(asRecordArray(result?.results).slice(0, 12).map(async (item) => {
+        let thumbnail: string | undefined;
+        if (item.document) {
+          const document = asRecord(item.document);
+          const downloaded = await client.downloadMedia(item.document, { thumb: -1 }).catch(() => null);
+          if (downloaded) {
+            const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
+            if (buffer.length > 0 && buffer.length <= 256 * 1024 && previewBytes + buffer.length <= 2 * 1024 * 1024) {
+              previewBytes += buffer.length;
+              thumbnail = `data:${String(document.mimeType || "image/webp")};base64,${buffer.toString("base64")}`;
+            }
+          }
+        }
+        return {
+          id: String(item.id || "").slice(0, 128),
+          title: String(item.title || item.description || "GIF").slice(0, 100),
+          description: String(item.description || "").slice(0, 160),
+          type: String(item.type || "gif").slice(0, 32),
+          thumbnail,
+        };
+      }));
+      return {
+        queryId: String(result?.queryId ?? ""),
+        nextOffset: String(result?.nextOffset || "").slice(0, 128),
+        results: results.filter((item) => item.id),
+      };
+    }
+
+    case "sendGif": {
+      const queryId = safeLong(payload.queryId, "GIF query");
+      const resultId = typeof payload.resultId === "string" ? payload.resultId.slice(0, 128) : "";
+      if (!resultId) throw new Error("Choose a GIF before sending.");
+      await client.invoke(new Api.messages.SendInlineBotResult({
+        peer: requirePeer(payload.peer),
+        queryId,
+        id: resultId,
+        randomId: bigInt(randomBytes(8).readBigUInt64BE().toString()).mod(bigInt("9223372036854775807")).add(1),
+        clearDraft: true,
+      }));
+      return { success: true };
+    }
+
+    case "setEmojiStatus": {
+      const documentId = payload.documentId === null || payload.documentId === "" || payload.documentId === "0"
+        ? null
+        : safeLong(payload.documentId, "emoji status");
+      await client.invoke(new Api.account.UpdateEmojiStatus({
+        emojiStatus: documentId ? new Api.EmojiStatus({ documentId }) : new Api.EmojiStatusEmpty(),
+      }));
+      return { success: true };
+    }
+
+    case "setProfileEmoji": {
+      const emojiId = safeLong(payload.documentId, "profile emoji");
+      await client.invoke(new Api.photos.UploadProfilePhoto({
+        videoEmojiMarkup: new Api.VideoSizeEmojiMarkup({
+          emojiId,
+          backgroundColors: [0x3390ec, 0x2d9efd],
+        }),
+      }));
+      return { success: true };
+    }
+
     case "getStickers": {
       const result = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
       return (result?.stickers || [])
@@ -399,19 +625,62 @@ export async function runTelegramAction(client: any, action: string, payload: an
     }
 
     case "downloadStickerThumb": {
-      const stickerId = String(payload.stickerId || "");
-      if (!stickerId) return null;
-      const recent = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
-      const document = (recent?.stickers || []).find((item: any) => String(item.id) === stickerId);
+      const stickerId = safeLong(payload.stickerId, "sticker");
+      const sourceEmoji = typeof payload.sourceEmoji === "string" ? safeEmoji(payload.sourceEmoji) : "";
+      let document: TelegramRecord | undefined;
+      if (payload.isCustomEmoji === true) {
+        const documents = await client.invoke(new Api.messages.GetCustomEmojiDocuments({ documentId: [stickerId] }));
+        document = asRecordArray(documents)[0];
+      } else if (sourceEmoji) {
+        const category = await client.invoke(new Api.messages.GetStickers({ emoticon: sourceEmoji, hash: bigInt(0) }));
+        document = asRecordArray(category?.stickers).find((item) => String(item.id) === String(stickerId));
+      } else {
+        const recent = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
+        document = asRecordArray(recent?.stickers).find((item) => String(item.id) === String(stickerId));
+      }
       if (!document) return null;
       const downloaded = await client.downloadMedia(document, { thumb: -1 });
       if (!downloaded) return null;
-      const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded as any);
+      const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
       if (buffer.length > MAX_TRANSFER_BYTES) return null;
       return {
         base64: buffer.toString("base64"),
-        mimeType: document.mimeType || "image/webp",
+        mimeType: String(document.mimeType || "image/webp"),
       };
+    }
+
+    case "downloadStickerThumbnails": {
+      if (!Array.isArray(payload.ids) || payload.ids.length === 0 || payload.ids.length > 20) {
+        throw new Error("Choose up to 20 sticker previews at a time.");
+      }
+      const ids = payload.ids.map((id: unknown) => String(safeLong(id, "sticker")));
+      const sourceEmoji = typeof payload.sourceEmoji === "string" ? safeEmoji(payload.sourceEmoji) : "";
+      let documents: TelegramRecord[] = [];
+      if (payload.isCustomEmoji === true) {
+        documents = asRecordArray(await client.invoke(new Api.messages.GetCustomEmojiDocuments({
+          documentId: ids.map((id: string) => bigInt(id)),
+        })));
+      } else if (sourceEmoji) {
+        const category = await client.invoke(new Api.messages.GetStickers({ emoticon: sourceEmoji, hash: bigInt(0) }));
+        documents = asRecordArray(category?.stickers);
+      } else {
+        const recent = await client.invoke(new Api.messages.GetRecentStickers({ hash: bigInt(0) }));
+        documents = asRecordArray(recent?.stickers);
+      }
+      const requested = new Set(ids);
+      let totalBytes = 0;
+      const thumbnails = await Promise.all(documents
+        .filter((document) => requested.has(String(document.id)))
+        .slice(0, 20)
+        .map(async (document) => {
+          const downloaded = await client.downloadMedia(document, { thumb: -1 }).catch(() => null);
+          if (!downloaded) return null;
+          const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
+          if (buffer.length === 0 || buffer.length > 256 * 1024 || totalBytes + buffer.length > 2 * 1024 * 1024) return null;
+          totalBytes += buffer.length;
+          return { id: String(document.id), base64: buffer.toString("base64"), mimeType: String(document.mimeType || "image/webp") };
+        }));
+      return { thumbnails: thumbnails.filter(Boolean) };
     }
 
     case "sendSticker": {
