@@ -14,8 +14,12 @@ vi.mock("../../server/telegram", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../server/telegram")>();
   return { ...original, getTelegramCredentials: () => ({ apiId: 1, apiHash: "test" }), createTelegramClient: mocks.createClient };
 });
+vi.mock("../../server/telegram-rate-limit", () => ({
+  checkTelegramAuthRateLimit: vi.fn().mockResolvedValue(null),
+}));
 
 import handler from "../../api/telegram-auth";
+import { AccountVaultExpiredError } from "../../server/telegram-accounts";
 
 const secret = "a".repeat(43);
 const user = { id: "123", firstName: "Alex", lastName: "", username: "alex" };
@@ -47,6 +51,36 @@ describe("Telegram account switching", () => {
     const result = await request("", true, { action: "sendCode", phone: "+12025550123" });
     expect(result.status).toBe(409);
     expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
+  it("clears an expired account vault and allows sign-in", async () => {
+    mocks.readAccounts.mockRejectedValue(new AccountVaultExpiredError());
+    mocks.createClient.mockResolvedValue({
+      sendCode: async () => ({ phoneCodeHash: "hash", isCodeViaApp: false }),
+      session: { save: () => "pending-session" },
+      disconnect: async () => {},
+    });
+    const result = await request("", true, { action: "sendCode", phone: "+12025550986" });
+    expect(result.status).toBe(200);
+    expect(result.headers["Set-Cookie"].toString()).toContain("fagram_tg_accounts=;");
+  });
+
+  it("recovers expired vaults without showing an accounts outage", async () => {
+    mocks.readAccounts.mockRejectedValue(new AccountVaultExpiredError());
+    const result = await request("", true, { action: "accounts" });
+    expect(result.status).toBe(200);
+    expect(result.body.accounts).toEqual([]);
+    expect(result.headers["Set-Cookie"].toString()).toContain("fagram_tg_accounts=;");
+  });
+
+  it("explains when Telegram temporarily limits code requests", async () => {
+    mocks.createClient.mockResolvedValue({
+      sendCode: async () => { throw Object.assign(new Error("Telegram rejected the request"), { errorMessage: "PHONE_NUMBER_FLOOD" }); },
+      disconnect: async () => {},
+    });
+    const result = await request("", false, { action: "sendCode", phone: "+12025550987" });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toContain("temporarily limited code requests");
   });
 
   it("rejects accounts not owned by the vault", async () => {

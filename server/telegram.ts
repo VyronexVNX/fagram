@@ -446,7 +446,10 @@ export function publicTelegramError(error: unknown) {
     ? error as { errorMessage?: unknown; message?: unknown }
     : {};
   const message = String(details.errorMessage || details.message || "");
-  if (message.includes("PHONE_NUMBER_INVALID")) return "Enter a valid Telegram phone number.";
+  if (message.includes("API_ID_INVALID")) return "Telegram sign-in is misconfigured. Contact support.";
+  if (message.includes("API_ID_PUBLISHED_FLOOD")) return "Telegram has temporarily restricted this app's sign-in credentials. Try again later.";
+  if (message.includes("PHONE_NUMBER_FLOOD")) return "Telegram has temporarily limited code requests for this phone number. Wait before trying again.";
+  if (message.includes("PHONE_NUMBER_INVALID")) return "Enter a valid Telegram phone number with its country code.";
   if (message.includes("PHONE_NUMBER_UNOCCUPIED")) {
     return "This phone number is not registered with Telegram. Create an account in Telegram first, then sign in here.";
   }

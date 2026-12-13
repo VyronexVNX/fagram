@@ -18,9 +18,11 @@ const mobileFeatureHighlights = [
 
 export function AuthPage({
   onSignedIn,
+  onRetry,
   backendNotice,
 }: {
   onSignedIn: () => void;
+  onRetry: () => void;
   backendNotice?: string | null;
 }) {
   const { resolvedTheme, setTheme } = useAppTheme();
@@ -96,7 +98,10 @@ export function AuthPage({
           {backendNotice && (
             <Alert className="mb-4 border-primary/30">
               <AlertTitle>Sign-in service unavailable</AlertTitle>
-              <AlertDescription>{backendNotice}</AlertDescription>
+              <AlertDescription className="flex flex-col items-start gap-3">
+                <span>{backendNotice}</span>
+                <Button type="button" variant="outline" size="sm" onClick={onRetry}>Retry connection</Button>
+              </AlertDescription>
             </Alert>
           )}
           <PhoneLoginFlow onSignedIn={onSignedIn} />

@@ -128,7 +128,7 @@ const Index = () => {
     );
   }
 
-  if (!signedIn) return <AuthPage onSignedIn={refresh} backendNotice={error} />;
+  if (!signedIn) return <AuthPage onSignedIn={refresh} onRetry={() => void refresh()} backendNotice={error} />;
 
   const currentUserId = String(me?.id ?? "");
   const chatMessages = messages.map((message) => ({

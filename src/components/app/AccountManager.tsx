@@ -59,7 +59,7 @@ export function AccountManager({ currentId, signedIn = false }: { currentId?: st
         </div>
       </div>
       {isLoading && <p role="status" className="text-sm text-muted-foreground">Loading accounts…</p>}
-      {error && <div role="alert" className="flex flex-col items-start gap-2 text-sm text-destructive"><p>Accounts are temporarily unavailable. Your current session is unaffected.</p><Button variant="outline" size="sm" onClick={() => void refetch()}>Try again</Button></div>}
+      {error && <div role="alert" className="flex flex-col items-start gap-2 text-sm text-destructive"><p>{error instanceof Error ? error.message : "Saved accounts are unavailable. Your current session is unaffected."}</p><Button variant="outline" size="sm" onClick={() => void refetch()}>Try again</Button></div>}
       {accounts.length > 0 && <ul className="flex flex-col gap-2" aria-label="Saved Telegram accounts">
         {accounts.map((account) => {
           const name = [account.firstName, account.lastName].filter(Boolean).join(" ") || account.username || "Telegram account";

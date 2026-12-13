@@ -5,7 +5,7 @@ import {
   type TelegramAuthRateLimitAction,
 } from "../server/telegram-rate-limit.js";
 import { computeCheck } from "telegram/Password.js";
-import { isVaultSecret, MAX_TELEGRAM_ACCOUNTS, newVaultSecret, readAccounts, saveAccount, updateAccounts } from "../server/telegram-accounts.js";
+import { AccountVaultExpiredError, isVaultSecret, MAX_TELEGRAM_ACCOUNTS, newVaultSecret, readAccounts, saveAccount, updateAccounts } from "../server/telegram-accounts.js";
 import {
   clearPendingLoginCookie,
   clearAccountVaultCookie,
@@ -85,8 +85,11 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
         if (!isVaultSecret(vaultSecret)) throw new Error("Account storage is unavailable.");
         const accounts = await readAccounts(vaultSecret);
         if (accounts.length >= MAX_TELEGRAM_ACCOUNTS) return sendJson(res, 409, { error: "You can add up to 20 accounts. Sign out of one first." });
-      } catch {
-        return sendJson(res, 503, { error: "Account storage is temporarily unavailable. Try again shortly." });
+      } catch (error) {
+        if (!(error instanceof AccountVaultExpiredError)) {
+          return sendJson(res, 503, { error: "Account storage is temporarily unavailable. Try again shortly." });
+        }
+        clearAccountVaultCookie(req, res);
       }
     }
     if (await enforceAuthRateLimit(req, res, "sendCode", phone)) return;
@@ -222,10 +225,20 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
   if (action === "accounts") {
     let secret = readAccountVaultSecret(req);
     if (secret && !isVaultSecret(secret)) return sendJson(res, 401, { error: "Account storage is unavailable." });
+    let accounts: Awaited<ReturnType<typeof readAccounts>> | null = null;
     try {
+      if (secret) {
+        try {
+          accounts = await readAccounts(secret);
+        } catch (error) {
+          if (!(error instanceof AccountVaultExpiredError)) throw error;
+          clearAccountVaultCookie(req, res);
+          secret = null;
+        }
+      }
       if (!secret) {
         const session = readTelegramSession(req);
-        if (!session) return sendJson(res, 200, { accounts: [] });
+        if (!session) return sendJson(res, 200, { accounts: [], limit: MAX_TELEGRAM_ACCOUNTS });
         let client: any;
         try {
           client = await createTelegramClient(session);
@@ -233,16 +246,18 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
           const user = serializeUser(await client.getMe());
           if (!user?.id) throw new Error("Account verification failed.");
           secret = newVaultSecret();
-          await updateAccounts(secret, () => [{ user, session: client.session.save() }], true);
+          const account = { user, session: client.session.save() };
+          await updateAccounts(secret, () => [account], true);
+          accounts = [account];
           setAccountVaultSecret(req, res, secret);
         } finally {
           await disconnectTelegramClient(client);
         }
       }
-      const accounts = await readAccounts(secret);
+      accounts ??= await readAccounts(secret);
       return sendJson(res, 200, { accounts: accounts.map(({ user }) => user), limit: MAX_TELEGRAM_ACCOUNTS });
     } catch {
-      return sendJson(res, 503, { error: "Account storage is temporarily unavailable. Try again shortly." });
+      return sendJson(res, 503, { error: "Saved account storage could not be reached. Your current Telegram session is unaffected. Try again." });
     }
   }
 

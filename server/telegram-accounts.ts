@@ -4,6 +4,13 @@ import { Redis } from "@upstash/redis";
 export const MAX_TELEGRAM_ACCOUNTS = 20;
 const VAULT_TTL = 60 * 60 * 24 * 30;
 
+export class AccountVaultExpiredError extends Error {
+  constructor() {
+    super("Account storage has expired.");
+    this.name = "AccountVaultExpiredError";
+  }
+}
+
 type AccountUser = { id: string; firstName: string; lastName: string; username: string };
 export type StoredAccount = { user: AccountUser; session: string };
 
@@ -55,7 +62,7 @@ function decrypt(secret: string, value: string): StoredAccount[] {
 
 export async function readAccounts(secret: string): Promise<StoredAccount[]> {
   const value = await redisClient().get<string>(vaultKey(secret));
-  if (!value) throw new Error("Account storage has expired. Sign in again to reconnect accounts.");
+  if (!value) throw new AccountVaultExpiredError();
   return decrypt(secret, value);
 }
 

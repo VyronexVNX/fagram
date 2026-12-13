@@ -1,13 +1,14 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  Activity,
-  Globe,
-  MessagesSquare,
-  PhoneCall,
-  SlidersHorizontal,
-  UserRound,
-  WalletCards,
-  type LucideIcon,
-} from "lucide-react";
+  faCircleDot,
+  faCompass,
+  faMessage,
+  faPhone,
+  faSliders,
+  faUser,
+  faWallet,
+  type IconDefinition,
+} from "@fortawesome/free-solid-svg-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
@@ -16,17 +17,17 @@ export type AppSection = "messages" | "stories" | "calls" | "wallet" | "browser"
 type NavigationItem = {
   id: AppSection;
   label: string;
-  icon: LucideIcon;
+  icon: IconDefinition;
 };
 
 const navigationItems: NavigationItem[] = [
-  { id: "messages", label: "Chats", icon: MessagesSquare },
-  { id: "stories", label: "Status", icon: Activity },
-  { id: "calls", label: "Calls", icon: PhoneCall },
-  { id: "wallet", label: "Wallet", icon: WalletCards },
-  { id: "browser", label: "Browser", icon: Globe },
-  { id: "profile", label: "Profile", icon: UserRound },
-  { id: "settings", label: "Settings", icon: SlidersHorizontal },
+  { id: "messages", label: "Chats", icon: faMessage },
+  { id: "stories", label: "Status", icon: faCircleDot },
+  { id: "calls", label: "Calls", icon: faPhone },
+  { id: "wallet", label: "Wallet", icon: faWallet },
+  { id: "browser", label: "Browser", icon: faCompass },
+  { id: "profile", label: "Profile", icon: faUser },
+  { id: "settings", label: "Settings", icon: faSliders },
 ];
 
 function userInitials(user?: { firstName?: string; lastName?: string; username?: string } | null) {
@@ -58,7 +59,7 @@ function NavButton({
       title={compact ? undefined : item.label}
       onClick={onClick}
     >
-      <Icon aria-hidden="true" strokeWidth={1.75} />
+      <FontAwesomeIcon icon={Icon} aria-hidden="true" className="size-4" />
       {compact ? <span className="truncate leading-none">{item.label}</span> : <span className="sr-only">{item.label}</span>}
     </Button>
   );
@@ -83,7 +84,7 @@ export function NavigationRail({
         aria-label="Open chats"
         onClick={() => onSectionChange("messages")}
       >
-        <MessagesSquare aria-hidden="true" strokeWidth={1.75} />
+        <FontAwesomeIcon icon={faMessage} aria-hidden="true" className="size-4" />
       </Button>
       <nav className="mt-6 flex flex-1 flex-col items-center gap-2" aria-label="Main navigation">
         {navigationItems.map((item) => (
