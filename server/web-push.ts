@@ -1,6 +1,6 @@
 import { createHmac, createECDH } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 
 type PushSubscriptionInput = {
   endpoint: string;
@@ -63,7 +63,7 @@ function getVapidConfig() {
 
 function configureWebPush() {
   const { publicKey, privateKey, subject } = getVapidConfig();
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  setVapidDetails(subject, publicKey, privateKey);
   return publicKey;
 }
 
@@ -148,7 +148,7 @@ export async function sendTelegramPush(
 
   await Promise.all((data as StoredSubscription[]).map(async (subscription) => {
     try {
-      await webpush.sendNotification({
+      await sendNotification({
         endpoint: subscription.endpoint,
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       }, payload, { TTL: 60 });
