@@ -23,6 +23,7 @@ export function useTelegram() {
       const session = await getTelegramSession();
       if (!session.authorized || !session.user) {
         setMe(null);
+        setError(session.error || null);
         setStatus("signed_out");
         return;
       }

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { FagramLogo } from "@/components/FagramLogo";
 import { Input } from "@/components/ui/input";
 import type { DialogItem } from "@/lib/telegram/dialogs";
@@ -21,12 +22,16 @@ export function ChatList({
   selectedId,
   onSelect,
   user,
+  error,
+  onRetry,
 }: {
   dialogs: DialogItem[];
   loading: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   user?: { firstName?: string; lastName?: string; username?: string } | null;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const filtered = useMemo(
@@ -61,11 +66,17 @@ export function ChatList({
       </div>
 
       <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {error && (
+          <div className="m-2 flex flex-col items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3" role="alert">
+            <p className="text-sm text-destructive">{error}</p>
+            {onRetry && <Button type="button" size="sm" variant="outline" onClick={onRetry}>Retry loading chats</Button>}
+          </div>
+        )}
         {loading && dialogs.length === 0 ? (
           <div className="flex justify-center py-10" role="status" aria-label="Loading conversations">
             <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && !error ? (
           <div className="px-4 py-10 text-center">
             <p className="text-sm font-medium">{search ? "No chats found" : "No conversations yet"}</p>
             <p className="mt-1 text-xs text-muted-foreground">

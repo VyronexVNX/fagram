@@ -25,6 +25,15 @@ npm i
 npm run dev
 ```
 
+## Telegram account sign-in
+
+Fagram signs in to an existing Telegram account with its phone number, the login code Telegram sends, and the account's two-step verification password if enabled. To enable sign-in, the app server needs Telegram API credentials:
+
+1. Register an application at [my.telegram.org](https://my.telegram.org) and open **API development tools** to get its API ID and API hash.
+2. Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` as server environment variables. For local development, put them in `.env.local`; for Vercel, add them under **Project Settings → Environment Variables** and redeploy.
+
+These are server-only variables; do not use a `VITE_` prefix or expose the API hash in browser code. If sign-in reports that credentials are not configured, the app owner must add them to the server environment. Users can then enter their existing Telegram phone number on the sign-in screen; Fagram does not create a separate Telegram account.
+
 ## BNB Smart Chain wallet setup
 
 The wallet connects to an EIP-1193 browser wallet (such as MetaMask) for account access and transaction signing. Fagram does not create custodial wallets or store private keys or recovery phrases. BNB balance reads use Infura's BSC Mainnet JSON-RPC endpoint.

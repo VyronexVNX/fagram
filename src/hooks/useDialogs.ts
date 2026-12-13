@@ -4,15 +4,17 @@ import { listDialogs, subscribeNewMessages, type DialogItem } from "@/lib/telegr
 export function useDialogs(enabled: boolean) {
   const [dialogs, setDialogs] = useState<DialogItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;
     setLoading(true);
+    setError(null);
     try {
       const d = await listDialogs();
       setDialogs(d);
-    } catch (e) {
-      console.error("listDialogs failed:", e);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load Telegram conversations.");
     } finally {
       setLoading(false);
     }
@@ -38,5 +40,5 @@ export function useDialogs(enabled: boolean) {
     };
   }, [enabled, refresh]);
 
-  return { dialogs, loading, refresh };
+  return { dialogs, loading, error, refresh };
 }

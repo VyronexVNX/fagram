@@ -83,6 +83,13 @@ describe("Telegram account switching", () => {
     expect(result.body.error).toContain("temporarily limited code requests");
   });
 
+  it("explains when server-side Telegram credentials are missing", async () => {
+    mocks.createClient.mockRejectedValue(new Error("Telegram server credentials are not configured."));
+    const result = await request("", false, { action: "sendCode", phone: "+12025550123" });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toContain("TELEGRAM_API_ID and TELEGRAM_API_HASH");
+  });
+
   it("rejects accounts not owned by the vault", async () => {
     expect((await request("999")).status).toBe(404);
     expect(mocks.createClient).not.toHaveBeenCalled();

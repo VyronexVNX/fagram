@@ -47,7 +47,7 @@ const Index = () => {
     staleTime: 60_000,
     retry: false,
   });
-  const { dialogs: rawDialogs, loading: dialogsLoading } = useDialogs(signedIn);
+  const { dialogs: rawDialogs, loading: dialogsLoading, error: dialogsError, refresh: refreshDialogs } = useDialogs(signedIn);
   const dialogs = useDialogPhotos(rawDialogs, accountId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -140,9 +140,11 @@ const Index = () => {
     <ChatList
       dialogs={dialogs}
       loading={dialogsLoading}
+      error={dialogsError}
       selectedId={selectedId}
       onSelect={setSelectedId}
       user={me}
+      onRetry={() => void refreshDialogs()}
     />
   );
   const chatPane = selected ? (

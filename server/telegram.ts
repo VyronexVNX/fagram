@@ -446,6 +446,9 @@ export function publicTelegramError(error: unknown) {
     ? error as { errorMessage?: unknown; message?: unknown }
     : {};
   const message = String(details.errorMessage || details.message || "");
+  if (message.includes("Telegram server credentials are not configured.")) {
+    return "Telegram sign-in is not configured. The app owner must set TELEGRAM_API_ID and TELEGRAM_API_HASH on the server.";
+  }
   if (message.includes("API_ID_INVALID")) return "Telegram sign-in is misconfigured. Contact support.";
   if (message.includes("API_ID_PUBLISHED_FLOOD")) return "Telegram has temporarily restricted this app's sign-in credentials. Try again later.";
   if (message.includes("PHONE_NUMBER_FLOOD")) return "Telegram has temporarily limited code requests for this phone number. Wait before trying again.";
