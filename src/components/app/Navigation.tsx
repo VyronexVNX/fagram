@@ -7,13 +7,12 @@ import {
   faSliders,
   faUser,
   faWallet,
-  faWandMagicSparkles,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
-export type AppSection = "messages" | "stories" | "calls" | "ai" | "wallet" | "browser" | "profile" | "settings";
+export type AppSection = "messages" | "stories" | "calls" | "wallet" | "browser" | "profile" | "settings";
 
 type NavigationItem = {
   id: AppSection;
@@ -25,7 +24,6 @@ const navigationItems: NavigationItem[] = [
   { id: "messages", label: "Chats", icon: faMessage },
   { id: "stories", label: "Status", icon: faCircleDot },
   { id: "calls", label: "Calls", icon: faPhone },
-  { id: "ai", label: "AI", icon: faWandMagicSparkles },
   { id: "wallet", label: "Wallet", icon: faWallet },
   { id: "browser", label: "Browser", icon: faCompass },
   { id: "profile", label: "Profile", icon: faUser },
@@ -126,8 +124,8 @@ export function MobileNavigation({
   activeSection: AppSection | null;
   onSectionChange: (section: AppSection) => void;
 }) {
-  const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories" && item.id !== "ai");
-  const secondaryItems = navigationItems.filter((item) => item.id === "messages" || item.id === "stories" || item.id === "ai");
+  const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories");
+  const secondaryItems = navigationItems.filter((item) => item.id === "messages" || item.id === "stories");
 
   return (
     <nav
@@ -145,7 +143,7 @@ export function MobileNavigation({
           />
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-3 gap-1 border-t border-border/70 px-1 pt-1">
+      <div className="mt-1 grid grid-cols-2 gap-1 border-t border-border/70 px-1 pt-1">
         {secondaryItems.map((item) => (
           <NavButton
             key={item.id}

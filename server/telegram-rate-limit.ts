@@ -20,8 +20,6 @@ const RULES: Record<TelegramAuthRateLimitAction, LimitRule> = {
 const limiters = new Map<string, Ratelimit>();
 const realtimeLimiters = new Map<RealtimeDimension, Ratelimit>();
 let browserSearchLimiter: Ratelimit | null = null;
-let aiAssistantLimiter: Ratelimit | null = null;
-let aiAssistantIpLimiter: Ratelimit | null = null;
 let redisClient: Redis | null = null;
 
 function getRedisClient() {
@@ -167,54 +165,6 @@ export async function checkBrowserSearchRateLimit(req: IncomingMessage): Promise
   const result = await getBrowserSearchLimiter(client).limit(hashIdentifier(token, "browser-search:ip", ip));
   if (result.success) return null;
   return Math.max(1, Math.ceil((result.reset - Date.now()) / 1000));
-}
-
-export async function checkAiAssistantRateLimit(req: IncomingMessage, session: string): Promise<number | null> {
-  const ip = getClientIp(req);
-  const url = process.env.KV_REST_API_URL?.trim();
-  const token = process.env.KV_REST_API_TOKEN?.trim();
-
-  if (!url || !token) {
-    if (process.env.NODE_ENV === "production") throw new Error("Upstash Redis is required for production rate limiting.");
-    const sessionKey = hashIdentifier("fagram-dev-only-ratelimit", "ai:session", session);
-    return memoryLimit(
-      WINDOW_MS,
-      [`ai:ip:${ip}`, 20],
-      [`ai:session:${sessionKey}`, 12]
-    );
-  }
-
-  const { client } = getRedisClient();
-  if (!aiAssistantLimiter) {
-    aiAssistantLimiter = new Ratelimit({
-      redis: client,
-      limiter: Ratelimit.slidingWindow(12, WINDOW),
-      prefix: "fagram:ai-assistant:session",
-      analytics: false,
-      ephemeralCache: false,
-      timeout: 0,
-      enableTelemetry: false,
-    });
-  }
-  if (!aiAssistantIpLimiter) {
-    aiAssistantIpLimiter = new Ratelimit({
-      redis: client,
-      limiter: Ratelimit.slidingWindow(20, WINDOW),
-      prefix: "fagram:ai-assistant:ip",
-      analytics: false,
-      ephemeralCache: false,
-      timeout: 0,
-      enableTelemetry: false,
-    });
-  }
-  const [ipResult, sessionResult] = await Promise.all([
-    aiAssistantIpLimiter.limit(hashIdentifier(token, "ai:ip", ip)),
-    aiAssistantLimiter.limit(hashIdentifier(token, "ai:session", session)),
-  ]);
-  const blocked = [ipResult, sessionResult].filter((result) => !result.success);
-  if (blocked.length === 0) return null;
-  const retryAt = Math.max(...blocked.map((result) => result.reset));
-  return Math.max(1, Math.ceil((retryAt - Date.now()) / 1000));
 }
 
 // In-memory fallback for environments without Redis (e.g. the preview dev server).

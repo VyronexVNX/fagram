@@ -66,16 +66,6 @@ export function telegramDevApi(): Plugin {
           res.end(JSON.stringify({ error: "Search is temporarily unavailable." }));
         }
       });
-      server.middlewares.use("/api/ai-assistant", async (req, res) => {
-        try {
-          const mod = apiFile("ai-assistant.ts");
-          await mod.default(req, res);
-        } catch {
-          res.statusCode = 500;
-          res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ error: "AI is temporarily unavailable." }));
-        }
-      });
       server.httpServer?.on("upgrade", async (req, socket, head) => {
         if (!req.url?.startsWith("/api/telegram-ws")) return;
         try {
