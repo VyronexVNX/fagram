@@ -15,6 +15,13 @@
       "when": 1794947625530,
       "tag": "0001_restrict_profile_visibility_to_members",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797176886016,
+      "tag": "0002_restrict_profile_reads_to_owner",
+      "breakpoints": true
     }
   ]
 }
