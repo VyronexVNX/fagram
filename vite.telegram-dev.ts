@@ -46,6 +46,16 @@ export function telegramDevApi(): Plugin {
           res.end(JSON.stringify({ error: error instanceof Error ? error.message : "Server error" }));
         }
       });
+      server.middlewares.use("/api/telegram-push", async (req, res) => {
+        try {
+          const mod = apiFile("telegram-push.ts");
+          await mod.default(req, res);
+        } catch {
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: "Web Push is temporarily unavailable." }));
+        }
+      });
       server.middlewares.use("/api/browser-search", async (req, res) => {
         try {
           const mod = apiFile("browser-search.ts");
@@ -54,6 +64,16 @@ export function telegramDevApi(): Plugin {
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error: "Search is temporarily unavailable." }));
+        }
+      });
+      server.middlewares.use("/api/ai-assistant", async (req, res) => {
+        try {
+          const mod = apiFile("ai-assistant.ts");
+          await mod.default(req, res);
+        } catch {
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: "AI is temporarily unavailable." }));
         }
       });
       server.httpServer?.on("upgrade", async (req, socket, head) => {

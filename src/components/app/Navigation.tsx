@@ -1,32 +1,35 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  CircleDot,
-  Globe2,
-  MessageSquare,
-  Phone,
-  Settings2,
-  UserRound,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+  faCircleDot,
+  faCompass,
+  faMessage,
+  faPhone,
+  faSliders,
+  faUser,
+  faWallet,
+  faWandMagicSparkles,
+  type IconDefinition,
+} from "@fortawesome/free-solid-svg-icons";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
-export type AppSection = "messages" | "stories" | "calls" | "wallet" | "browser" | "profile" | "settings";
+export type AppSection = "messages" | "stories" | "calls" | "ai" | "wallet" | "browser" | "profile" | "settings";
 
 type NavigationItem = {
   id: AppSection;
   label: string;
-  icon: LucideIcon;
+  icon: IconDefinition;
 };
 
 const navigationItems: NavigationItem[] = [
-  { id: "messages", label: "Chats", icon: MessageSquare },
-  { id: "stories", label: "Status", icon: CircleDot },
-  { id: "calls", label: "Calls", icon: Phone },
-  { id: "wallet", label: "Wallet", icon: Wallet },
-  { id: "browser", label: "Browser", icon: Globe2 },
-  { id: "profile", label: "Profile", icon: UserRound },
-  { id: "settings", label: "Settings", icon: Settings2 },
+  { id: "messages", label: "Chats", icon: faMessage },
+  { id: "stories", label: "Status", icon: faCircleDot },
+  { id: "calls", label: "Calls", icon: faPhone },
+  { id: "ai", label: "AI", icon: faWandMagicSparkles },
+  { id: "wallet", label: "Wallet", icon: faWallet },
+  { id: "browser", label: "Browser", icon: faCompass },
+  { id: "profile", label: "Profile", icon: faUser },
+  { id: "settings", label: "Settings", icon: faSliders },
 ];
 
 function userInitials(user?: { firstName?: string; lastName?: string; username?: string } | null) {
@@ -58,7 +61,7 @@ function NavButton({
       title={compact ? undefined : item.label}
       onClick={onClick}
     >
-      <Icon aria-hidden="true" />
+      <FontAwesomeIcon icon={Icon} aria-hidden="true" className="size-4" />
       {compact ? <span className="truncate leading-none">{item.label}</span> : <span className="sr-only">{item.label}</span>}
     </Button>
   );
@@ -71,7 +74,7 @@ export function NavigationRail({
 }: {
   activeSection: AppSection;
   onSectionChange: (section: AppSection) => void;
-  user?: { firstName?: string; lastName?: string; username?: string } | null;
+  user?: { firstName?: string; lastName?: string; username?: string; photoUrl?: string } | null;
 }) {
   return (
     <aside className="hidden h-full w-[68px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar px-2 py-3 text-sidebar-foreground md:flex">
@@ -83,7 +86,7 @@ export function NavigationRail({
         aria-label="Open chats"
         onClick={() => onSectionChange("messages")}
       >
-        <MessageSquare aria-hidden="true" />
+        <FontAwesomeIcon icon={faMessage} aria-hidden="true" className="size-4" />
       </Button>
       <nav className="mt-6 flex flex-1 flex-col items-center gap-2" aria-label="Main navigation">
         {navigationItems.map((item) => (
@@ -106,6 +109,7 @@ export function NavigationRail({
         onClick={() => onSectionChange("profile")}
       >
         <Avatar className="size-9">
+          <AvatarImage src={user?.photoUrl} alt="" />
           <AvatarFallback className="bg-primary/10 font-semibold text-primary">
             {userInitials(user)}
           </AvatarFallback>
@@ -122,8 +126,8 @@ export function MobileNavigation({
   activeSection: AppSection | null;
   onSectionChange: (section: AppSection) => void;
 }) {
-  const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories");
-  const secondaryItems = navigationItems.filter((item) => item.id === "messages" || item.id === "stories");
+  const primaryItems = navigationItems.filter((item) => item.id !== "messages" && item.id !== "stories" && item.id !== "ai");
+  const secondaryItems = navigationItems.filter((item) => item.id === "messages" || item.id === "stories" || item.id === "ai");
 
   return (
     <nav
@@ -141,7 +145,7 @@ export function MobileNavigation({
           />
         ))}
       </div>
-      <div className="mt-1 grid grid-cols-2 gap-1 border-t border-border/70 px-1 pt-1">
+      <div className="mt-1 grid grid-cols-3 gap-1 border-t border-border/70 px-1 pt-1">
         {secondaryItems.map((item) => (
           <NavButton
             key={item.id}

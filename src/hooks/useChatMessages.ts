@@ -8,6 +8,9 @@ import {
   editMessageText,
   deleteMessagesFor,
   sendReaction,
+  sendSticker as sendTelegramSticker,
+  sendCustomEmoji as sendTelegramCustomEmoji,
+  sendGif as sendTelegramGif,
   downloadMessageMedia,
   subscribeNewMessages,
   subscribeRawUpdates,
@@ -16,6 +19,7 @@ import {
   senderNameFromEvent,
   type ChatMessage,
   type MediaKind,
+  type StickerItem,
 } from "@/lib/telegram/dialogs";
 
 const PAGE_SIZE = 30;
@@ -271,6 +275,39 @@ export function useChatMessages(peer: any | null) {
     }
   }, [peer]);
 
+  const sendSticker = useCallback(async (sticker: StickerItem) => {
+    if (!peer) return;
+    try {
+      const sent = await sendTelegramSticker(peer, sticker);
+      setMessages((previous) => previous.some((message) => message.id === sent.id)
+        ? previous
+        : [...previous, sent]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send sticker.");
+    }
+  }, [peer]);
+
+  const sendCustomEmoji = useCallback(async (emoji: string, documentId: string) => {
+    if (!peer) return;
+    try {
+      const sent = await sendTelegramCustomEmoji(peer, emoji, documentId);
+      setMessages((previous) => previous.some((message) => message.id === sent.id)
+        ? previous
+        : [...previous, sent]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send custom emoji.");
+    }
+  }, [peer]);
+
+  const sendGif = useCallback(async (queryId: string, resultId: string) => {
+    if (!peer) return;
+    try {
+      await sendTelegramGif(peer, queryId, resultId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send GIF.");
+    }
+  }, [peer]);
+
   const edit = useCallback(async (messageId: string, text: string) => {
     if (!peer) return false;
     try {
@@ -387,6 +424,9 @@ export function useChatMessages(peer: any | null) {
     send,
     sendAttachment,
     sendVoice,
+    sendSticker,
+    sendCustomEmoji,
+    sendGif,
     edit,
     remove,
     react,

@@ -37,7 +37,7 @@
     --input: 214 32% 90%;
     --ring: 214 95% 49%;
 
-    --radius: 1rem;
+    --radius: 10rem;
 
     /* Fagram custom tokens */
     --fagram-primary: 198 100% 47%;
@@ -62,22 +62,22 @@
 
   .dark {
     color-scheme: dark;
-    --background: 0 0% 0%;
+    --background: 220 24% 7%;
     --foreground: 210 40% 96%;
 
-    --card: 0 0% 0%;
+    --card: 220 21% 10%;
     --card-foreground: 210 40% 96%;
 
-    --popover: 0 0% 0%;
+    --popover: 220 21% 10%;
     --popover-foreground: 210 40% 96%;
 
     --primary: 198 100% 47%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 0%;
+    --secondary: 220 18% 15%;
     --secondary-foreground: 210 40% 96%;
 
-    --muted: 0 0% 0%;
+    --muted: 220 18% 15%;
     --muted-foreground: 216 14% 68%;
 
     --accent: 205 33% 19%;
@@ -90,14 +90,40 @@
     --input: 220 18% 21%;
     --ring: 198 100% 56%;
 
-    --sidebar-background: 0 0% 0%;
+    --sidebar-background: 220 24% 7%;
     --sidebar-foreground: 210 40% 96%;
     --sidebar-primary: 198 100% 47%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 0%;
+    --sidebar-accent: 220 18% 14%;
     --sidebar-accent-foreground: 210 40% 96%;
     --sidebar-border: 220 18% 21%;
     --sidebar-ring: 198 100% 56%;
+  }
+
+  .dark[data-theme="midnight"] {
+    --background: 222 35% 8%;
+    --card: 222 31% 11%;
+    --popover: 222 31% 11%;
+    --muted: 222 25% 16%;
+    --secondary: 222 25% 16%;
+    --sidebar-background: 222 35% 8%;
+    --sidebar-accent: 222 25% 16%;
+  }
+
+  [data-accent="teal"] {
+    --primary: 174 76% 30%;
+    --ring: 174 76% 38%;
+    --fagram-primary: 174 76% 30%;
+    --fagram-secondary: 174 76% 38%;
+    --sidebar-primary: 174 76% 30%;
+  }
+
+  [data-accent="rose"] {
+    --primary: 342 69% 43%;
+    --ring: 342 69% 52%;
+    --fagram-primary: 342 69% 43%;
+    --fagram-secondary: 342 69% 52%;
+    --sidebar-primary: 342 69% 43%;
   }
 }
 

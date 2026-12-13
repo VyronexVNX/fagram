@@ -7,7 +7,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
-import type { MediaKind } from "@/lib/telegram/dialogs";
+import { TelegramMediaPicker } from "./TelegramMediaPicker";
+import type { MediaKind, StickerItem } from "@/lib/telegram/dialogs";
 
 interface Message {
   id: string;
@@ -32,6 +33,9 @@ interface ChatAreaProps {
   chatAvatar?: string;
   isOnline: boolean;
   isGroup?: boolean;
+  chatKind?: "user" | "group" | "channel";
+  peer?: { type?: string; id?: string } | null;
+  onOpenProfile?: () => void;
   messages: Message[];
   currentUserId: string;
   isTyping?: boolean;
@@ -39,6 +43,9 @@ interface ChatAreaProps {
   onSendMessage: (content: string, replyToId?: string) => void;
   onSendAttachment?: (file: File, caption?: string, replyToId?: string) => void;
   onSendVoice?: (file: File, duration: number, replyToId?: string) => void;
+  onSendSticker?: (sticker: StickerItem) => void;
+  onSendCustomEmoji?: (emoji: string, documentId: string) => void;
+  onSendGif?: (queryId: string, resultId: string) => void;
   onEditMessage?: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
   onDeleteMessage?: (messageId: string) => void;
   onReact?: (messageId: string, emoji: string) => void;
@@ -72,6 +79,9 @@ export function ChatArea({
   chatAvatar,
   isOnline,
   isGroup,
+  chatKind,
+  peer,
+  onOpenProfile,
   messages,
   currentUserId,
   isTyping,
@@ -79,6 +89,9 @@ export function ChatArea({
   onSendMessage,
   onSendAttachment,
   onSendVoice,
+  onSendSticker,
+  onSendCustomEmoji,
+  onSendGif,
   onEditMessage,
   onDeleteMessage,
   onReact,
@@ -317,26 +330,20 @@ export function ChatArea({
               <ArrowLeft className="h-4 w-4 text-muted-foreground" />
             </motion.button>
           )}
-          <Avatar className="h-9 w-9">
-            <AvatarImage src={chatAvatar} />
-            <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
-              {chatName.charAt(0)}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h2 className="font-semibold text-sm text-foreground">{chatName}</h2>
-            <p className="text-xs text-muted-foreground">
-              {isTyping ? (
-                <span className="text-primary">typing...</span>
-              ) : isOnline ? (
-                <span className="text-fagram-online">online</span>
-              ) : isGroup ? (
-                "group"
-              ) : (
-                "last seen recently"
-              )}
-            </p>
-          </div>
+          <button type="button" onClick={onOpenProfile} disabled={!onOpenProfile} aria-label={`View ${chatName} profile`} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
+            <Avatar className="h-9 w-9">
+              <AvatarImage src={chatAvatar} alt="" />
+              <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
+                {chatName.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-sm text-foreground">{chatName}</span>
+              <span className="block text-xs text-muted-foreground">
+                {isTyping ? <span className="text-primary">typing...</span> : isOnline ? <span className="text-fagram-online">online</span> : chatKind === "channel" ? "channel" : isGroup ? "group" : "View profile"}
+              </span>
+            </span>
+          </button>
         </div>
         <div className="flex items-center gap-0.5">
           <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 rounded-full hover:bg-muted transition-colors">
@@ -434,6 +441,14 @@ export function ChatArea({
         )}
 
         <div className="flex items-center gap-2">
+          <TelegramMediaPicker
+            peer={peer}
+            disabled={isRecording || !!editingMessage}
+            onSelectEmoji={(emoji) => setNewMessage((current) => `${current}${emoji}`)}
+            onSelectSticker={(sticker) => onSendSticker?.(sticker)}
+            onSelectCustomEmoji={(emoji, documentId) => onSendCustomEmoji?.(emoji, documentId)}
+            onSelectGif={(queryId, resultId) => onSendGif?.(queryId, resultId)}
+          />
           <input
             ref={fileInputRef}
             type="file"

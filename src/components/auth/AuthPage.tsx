@@ -6,6 +6,7 @@ import { useAppTheme } from "@/components/app/ThemeProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Link } from "react-router-dom";
 import { PhoneLoginFlow } from "./PhoneLoginFlow";
+import { AccountManager } from "@/components/app/AccountManager";
 
 const mobileFeatureHighlights = [
   { label: "Voice/video calls", icon: Phone },
@@ -17,9 +18,11 @@ const mobileFeatureHighlights = [
 
 export function AuthPage({
   onSignedIn,
+  onRetry,
   backendNotice,
 }: {
   onSignedIn: () => void;
+  onRetry: () => void;
   backendNotice?: string | null;
 }) {
   const { resolvedTheme, setTheme } = useAppTheme();
@@ -84,6 +87,8 @@ export function AuthPage({
           </div>
         </section>
 
+        <div className="mb-4"><AccountManager /></div>
+
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -93,7 +98,10 @@ export function AuthPage({
           {backendNotice && (
             <Alert className="mb-4 border-primary/30">
               <AlertTitle>Sign-in service unavailable</AlertTitle>
-              <AlertDescription>{backendNotice}</AlertDescription>
+              <AlertDescription className="flex flex-col items-start gap-3">
+                <span>{backendNotice}</span>
+                <Button type="button" variant="outline" size="sm" onClick={onRetry}>Retry connection</Button>
+              </AlertDescription>
             </Alert>
           )}
           <PhoneLoginFlow onSignedIn={onSignedIn} />

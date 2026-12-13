@@ -12,7 +12,9 @@ import {
   serializeUser,
 } from "../server/telegram.js";
 import { runTelegramAction } from "../server/telegram-actions.js";
+import { getTelegramConfig, refreshTelegramConfig } from "../server/telegram-config.js";
 import { checkTelegramRealtimeRateLimit } from "../server/telegram-rate-limit.js";
+import { sendTelegramPush } from "../server/web-push.js";
 
 const MAX_IN_FLIGHT_ACTIONS = 8;
 const MAX_ACTIONS_PER_CONNECTION_PER_MINUTE = 90;
@@ -37,6 +39,7 @@ webSockets.on("connection", (socket, incomingRequest) => {
   let client: any = null;
   let authenticated = false;
   let activeSession: string | null = null;
+  let pushAccountId: string | null = null;
   let newMessageHandler: ((event: any) => void) | null = null;
   let newMessageBuilder: NewMessage | null = null;
   let rawUpdateHandler: ((event: any) => void) | null = null;
@@ -200,17 +203,29 @@ webSockets.on("connection", (socket, incomingRequest) => {
     }
     authenticated = true;
 
+    const currentUser = await client.getMe();
+    pushAccountId = String(currentUser.id);
     newMessageHandler = (event: any) => {
-      send({ type: "newMessage", message: serializeMessage(event.message) });
+      const message = serializeMessage(event.message);
+      send({ type: "newMessage", message });
+      if (pushAccountId && message && !message.out) {
+        void sendTelegramPush(pushAccountId, {
+          title: message.senderName || "Telegram",
+          body: message.content || (message.mediaKind ? "Sent an attachment" : "New message"),
+          peerId: String(message.peerId ?? ""),
+        }).catch(() => {});
+      }
     };
     rawUpdateHandler = (update: any) => {
+      if (update?.className === "UpdateConfig") void refreshTelegramConfig(client).catch(() => {});
       send({ type: "rawUpdate", update: serializeUpdate(update) });
     };
     newMessageBuilder = new NewMessage({});
     client.addEventHandler(newMessageHandler, newMessageBuilder);
     client.addEventHandler(rawUpdateHandler);
+    void getTelegramConfig(client).catch(() => {});
 
-    send({ type: "ready", user: serializeUser(await client.getMe()) });
+    send({ type: "ready", user: serializeUser(currentUser) });
   })().catch(async (error) => {
     send({ type: "error", error: publicTelegramError(error) });
     if (socket.readyState === WebSocket.OPEN) socket.close(1011, "Telegram connection failed.");

@@ -282,6 +282,16 @@ export async function subscribeRawUpdates(listener: (update: any) => void): Prom
   };
 }
 
+export function reloadForAccountChange() {
+  closeRealtime();
+  if (typeof BroadcastChannel !== "undefined") {
+    const channel = new BroadcastChannel("fagram-account-change");
+    channel.postMessage("changed");
+    channel.close();
+  }
+  window.location.reload();
+}
+
 export function closeRealtime() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);

@@ -3,6 +3,7 @@ import {
   getConnectionState,
   getTelegramSession,
   onConnectionState,
+  reloadForAccountChange,
   TelegramBackendUnavailableError,
   type ConnectionState,
 } from "@/lib/telegram/client";
@@ -45,12 +46,23 @@ export function useTelegram() {
     return unsubscribe;
   }, [refresh]);
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("fagram-account-change");
+    channel.onmessage = () => window.location.reload();
+    return () => channel.close();
+  }, []);
+
   const signOut = useCallback(async () => {
     setStatus("loading");
-    await telegramLogout();
-    setMe(null);
-    await refresh();
-  }, [refresh]);
+    try {
+      await telegramLogout();
+      reloadForAccountChange();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign out. Try again.");
+      setStatus("error");
+    }
+  }, []);
 
   return { status, me, error, connection, refresh, signOut };
 }
