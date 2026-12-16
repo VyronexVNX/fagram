@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "mobile:build": "npm run build && cap sync",
+    "mobile:android:bundle": "npm run mobile:build && cd android && ./gradlew bundleRelease",
     "mobile:android": "cap open android",
     "mobile:ios": "cap open ios",
     "test": "vitest run",
