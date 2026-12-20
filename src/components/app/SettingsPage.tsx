@@ -32,9 +32,10 @@ function SectionHeading({ icon: Icon, title, description }: { icon: typeof Palet
   );
 }
 
-export function SettingsPage({ accountId = "", notificationsEnabled, notificationsBusy = false, notificationsError, onNotificationsChange, onSignOut, preview = false }: {
+export function SettingsPage({ accountId = "", notificationsEnabled, notificationsAvailable = true, notificationsBusy = false, notificationsError, onNotificationsChange, onSignOut, preview = false }: {
   accountId?: string;
   notificationsEnabled: boolean;
+  notificationsAvailable?: boolean;
   notificationsBusy?: boolean;
   notificationsError?: string | null;
   onNotificationsChange: (enabled: boolean) => void | Promise<void>;
@@ -75,14 +76,20 @@ export function SettingsPage({ accountId = "", notificationsEnabled, notificatio
         </section>
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">
-          <SectionHeading icon={Bell} title="Notifications" description="Manage browser push alerts for incoming Telegram messages." />
-          <div className="flex items-center justify-between gap-5 border-t border-border pt-5">
-            <div className="flex min-w-0 flex-col gap-1"><p id="desktop-notifications-label" className="text-sm font-semibold">Web Push notifications</p><p id="desktop-notifications-description" className="text-xs leading-relaxed text-muted-foreground">Allow browser notifications to receive alerts while Fagram is in the background. Keep Fagram open; closing it disconnects this Telegram session.</p></div>
-            <Switch checked={notificationsEnabled} disabled={notificationsBusy || preview} onCheckedChange={onNotificationsChange} aria-labelledby="desktop-notifications-label" aria-describedby="desktop-notifications-description" />
-          </div>
-          {notificationsBusy && <p className="text-xs text-muted-foreground" role="status">Updating push notification settings…</p>}
-          {notificationsError && <p className="text-xs text-destructive" role="alert">{notificationsError}</p>}
-          <p className="text-xs leading-relaxed text-muted-foreground">Notifications are tied to this Telegram account and browser subscription.</p>
+          <SectionHeading icon={Bell} title="Notifications" description={notificationsAvailable ? "Manage browser push alerts for incoming Telegram messages." : "Browser push alerts are not available in the mobile app."} />
+          {notificationsAvailable ? (
+            <>
+              <div className="flex items-center justify-between gap-5 border-t border-border pt-5">
+                <div className="flex min-w-0 flex-col gap-1"><p id="desktop-notifications-label" className="text-sm font-semibold">Web Push notifications</p><p id="desktop-notifications-description" className="text-xs leading-relaxed text-muted-foreground">Allow browser notifications to receive alerts while Fagram is in the background. Keep Fagram open; closing it disconnects this Telegram session.</p></div>
+                <Switch checked={notificationsEnabled} disabled={notificationsBusy || preview} onCheckedChange={onNotificationsChange} aria-labelledby="desktop-notifications-label" aria-describedby="desktop-notifications-description" />
+              </div>
+              {notificationsBusy && <p className="text-xs text-muted-foreground" role="status">Updating push notification settings…</p>}
+              {notificationsError && <p className="text-xs text-destructive" role="alert">{notificationsError}</p>}
+              <p className="text-xs leading-relaxed text-muted-foreground">Notifications are tied to this Telegram account and browser subscription.</p>
+            </>
+          ) : (
+            <p className="border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">Use Fagram in a supported browser if you want background Web Push alerts for this account.</p>
+          )}
         </section>
 
         {!preview && accountId && <AccountManager currentId={accountId} signedIn />}

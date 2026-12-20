@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { NewMessage } from "telegram/events/index.js";
+import type { TelegramClient } from "telegram";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   createTelegramClient,
@@ -36,13 +37,13 @@ export const webSockets = new WebSocketServer({
 });
 
 webSockets.on("connection", (socket, incomingRequest) => {
-  let client: any = null;
+  let client: TelegramClient | null = null;
   let authenticated = false;
   let activeSession: string | null = null;
   let pushAccountId: string | null = null;
-  let newMessageHandler: ((event: any) => void) | null = null;
+  let newMessageHandler: ((event: unknown) => void) | null = null;
   let newMessageBuilder: NewMessage | null = null;
-  let rawUpdateHandler: ((event: any) => void) | null = null;
+  let rawUpdateHandler: ((event: unknown) => void) | null = null;
   let closePromise: Promise<void> | null = null;
   let actionWindowStartedAt = Date.now();
   let actionsInWindow = 0;
@@ -205,8 +206,8 @@ webSockets.on("connection", (socket, incomingRequest) => {
 
     const currentUser = await client.getMe();
     pushAccountId = String(currentUser.id);
-    newMessageHandler = (event: any) => {
-      const message = serializeMessage(event.message);
+    newMessageHandler = (event: unknown) => {
+      const message = serializeMessage((event as { message?: unknown } | null)?.message);
       send({ type: "newMessage", message });
       if (pushAccountId && message && !message.out) {
         void sendTelegramPush(pushAccountId, {
@@ -216,8 +217,8 @@ webSockets.on("connection", (socket, incomingRequest) => {
         }).catch(() => {});
       }
     };
-    rawUpdateHandler = (update: any) => {
-      if (update?.className === "UpdateConfig") void refreshTelegramConfig(client).catch(() => {});
+    rawUpdateHandler = (update: unknown) => {
+      if ((update as { className?: unknown } | null)?.className === "UpdateConfig") void refreshTelegramConfig(client).catch(() => {});
       send({ type: "rawUpdate", update: serializeUpdate(update) });
     };
     newMessageBuilder = new NewMessage({});

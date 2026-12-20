@@ -27,13 +27,13 @@ async function request(body: Record<string, string>, session: string | null = "v
     method: "POST",
     headers: { origin: "http://localhost", host: "localhost", "content-type": "application/json" },
     body,
-  } as any;
+  } as unknown as Parameters<typeof handler>[0];
   let response = "";
   const res = {
     statusCode: 0,
     setHeader: (name: string, value: unknown) => { headers[name] = value as string; },
     end: (value: string) => { response = value; },
-  } as any;
+  } as unknown as Parameters<typeof handler>[1];
   mocks.readTelegramSession.mockReturnValue(session);
   await handler(req, res);
   return { status: res.statusCode, body: response ? JSON.parse(response) : {}, headers };

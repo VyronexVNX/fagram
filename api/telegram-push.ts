@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { applyCorsHeaders, handleCorsPreflight } from "../server/api-origin.js";
 import {
   createTelegramClient,
   disconnectTelegramClient,
@@ -19,6 +20,8 @@ import {
 type ApiRequest = IncomingMessage & { method?: string; body?: unknown };
 
 export default async function handler(req: ApiRequest, res: ServerResponse) {
+  if (handleCorsPreflight(req, res)) return;
+  applyCorsHeaders(req, res);
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return sendJson(res, 405, { error: "Method not allowed." });

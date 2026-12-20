@@ -1,6 +1,6 @@
 import bigInt from "big-integer";
 import { randomBytes } from "node:crypto";
-import { Api } from "telegram";
+import { Api, TelegramClient } from "telegram";
 import { CustomFile } from "telegram/client/uploads.js";
 import { serializeDialog, serializeMessage, toInputPeer } from "./telegram.js";
 import { getTelegramConfig } from "./telegram-config.js";
@@ -196,13 +196,13 @@ function serializeDocumentList(documents: unknown): SerializedTelegramSticker[] 
     .filter((sticker): sticker is SerializedTelegramSticker => sticker !== null);
 }
 
-export async function runTelegramAction(client: any, action: string, payload: any = {}): Promise<any> {
+export async function runTelegramAction(client: TelegramClient, action: string, payload: TelegramRecord = {}): Promise<unknown> {
   switch (action) {
     case "getClientConfig":
       return getTelegramConfig(client);
 
     case "getMe":
-      return client.getMe().then((user: any) => ({
+      return client.getMe().then((user) => ({
         id: String(user.id),
         firstName: user.firstName || "",
         lastName: user.lastName || "",
@@ -257,7 +257,7 @@ export async function runTelegramAction(client: any, action: string, payload: an
       const wasOnline = Number(entity.status?.wasOnline);
       const status = statusKind ? { kind: statusKind, ...(statusKind === "offline" && Number.isSafeInteger(wasOnline) && wasOnline > 0 ? { wasOnline } : {}) } : undefined;
       const usernames = Array.isArray(entity.usernames)
-        ? entity.usernames.filter((item: any) => item?.active && typeof item.username === "string").map((item: any) => item.username).slice(0, 20)
+        ? entity.usernames.filter((item) => item?.active && typeof item.username === "string").map((item) => item.username).slice(0, 20)
         : [];
       return {
         id: String(entity.id ?? ""),
@@ -311,7 +311,7 @@ export async function runTelegramAction(client: any, action: string, payload: an
         offsetId: Math.max(0, Number(payload.offsetId) || 0),
       });
       return messages
-        .filter((message: any) => message && (message.message || message.media || message.action))
+        .filter((message) => message && (message.message || message.media || message.action))
         .map(serializeMessage)
         .reverse();
     }
@@ -324,7 +324,7 @@ export async function runTelegramAction(client: any, action: string, payload: an
         limit: safeLimit(payload.limit, 30, 50),
       });
       return messages
-        .filter((message: any) => message && (message.message || message.media))
+        .filter((message) => message && (message.message || message.media))
         .map(serializeMessage);
     }
 
@@ -377,13 +377,16 @@ export async function runTelegramAction(client: any, action: string, payload: an
       return Object.fromEntries(
         messages
           .filter(Boolean)
-          .map((message: any) => [
-            String(message.id),
-            {
-              name: message.sender?.firstName || message.sender?.title || message.sender?.username,
-              text: message.message || (message.media ? "Attachment" : ""),
-            },
-          ])
+          .map((message) => {
+            const sender = asRecord(message.sender);
+            return [
+              String(message.id),
+              {
+                name: sender.firstName || sender.title || sender.username,
+                text: message.message || (message.media ? "Attachment" : ""),
+              },
+            ];
+          })
       );
     }
 
@@ -393,7 +396,14 @@ export async function runTelegramAction(client: any, action: string, payload: an
       if (!message?.media) return null;
       const result = await client.downloadMedia(message, {});
       if (!result) return null;
-      const buffer = Buffer.isBuffer(result) ? result : Buffer.from(result as any);
+      const buffer = Buffer.isBuffer(result)
+        ? result
+        : typeof result === "string"
+          ? Buffer.from(result)
+          : result instanceof Uint8Array
+            ? Buffer.from(result)
+            : null;
+      if (!buffer) throw new Error("Telegram returned media in an unsupported format.");
       if (buffer.length > MAX_TRANSFER_BYTES) throw new Error("This file is too large to preview in the app.");
       return {
         base64: buffer.toString("base64"),
@@ -684,8 +694,8 @@ export async function runTelegramAction(client: any, action: string, payload: an
     }
 
     case "sendSticker": {
-      const document = payload.sticker?.doc;
-      if (!document?.id || !document?.accessHash || typeof document.fileReference !== "string") {
+      const document = asRecord(asRecord(payload.sticker).doc);
+      if (!document.id || !document.accessHash || typeof document.fileReference !== "string") {
         throw new Error("That sticker is no longer available. Refresh the sticker list and try again.");
       }
       const inputDocument = new Api.InputDocument({

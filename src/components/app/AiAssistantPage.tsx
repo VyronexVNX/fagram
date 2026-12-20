@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { apiCredentials, apiUrl } from "@/lib/api";
 
 type AssistantMode = "draft" | "improve" | "translate" | "summarize" | "ask";
 type AssistantResult = { text: string; mode: AssistantMode };
@@ -45,10 +46,10 @@ export function AiAssistantPage({ preview = false }: { preview?: boolean }) {
     setResult(null);
     setCopied(false);
     try {
-      const response = await fetch("/api/ai-assistant", {
+      const response = await fetch(apiUrl("/api/ai-assistant"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
+        credentials: apiCredentials(),
         body: JSON.stringify({ mode, prompt: cleanPrompt, extra }),
       });
       const data = await response.json() as { text?: unknown; error?: unknown };

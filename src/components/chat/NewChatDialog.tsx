@@ -117,7 +117,7 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
       onConversationCreated(newConversation.id);
       setOpen(false);
       toast.success(`Started chat with ${targetUser.display_name || targetUser.username}!`);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error creating conversation:", error);
       toast.error("Failed to start conversation");
     } finally {

@@ -24,7 +24,7 @@ export function useDialogs(enabled: boolean) {
     if (!enabled) return;
     refresh();
     let unsub: (() => void) | null = null;
-    let timer: any = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     subscribeNewMessages(() => {
       // Debounce re-fetch of dialog list on new message
       if (timer) clearTimeout(timer);

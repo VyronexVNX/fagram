@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import bigInt from "big-integer";
 import { Api, TelegramClient } from "telegram";
 import { StringSession } from "telegram/sessions/index.js";
+export { isSameOrigin } from "./api-origin.js";
 
 export type PeerRef = {
   type: "user" | "group" | "channel";
@@ -51,36 +52,22 @@ export async function createTelegramClient(session = "") {
   }
 }
 
-export async function disconnectTelegramClient(client: any) {
+type LooseRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): LooseRecord {
+  return value !== null && typeof value === "object" ? value as LooseRecord : {};
+}
+
+function recordList(value: unknown): LooseRecord[] {
+  return Array.isArray(value) ? value.map(asRecord) : [];
+}
+
+export async function disconnectTelegramClient(client: { disconnect: () => Promise<unknown> } | null | undefined) {
   if (!client) return;
   try {
     await client.disconnect();
   } catch {
     // The connection may already have closed.
-  }
-}
-
-export function isSameOrigin(req: IncomingMessage) {
-  const origin = req.headers.origin;
-  const forwardedHost = req.headers["x-forwarded-host"];
-  const forwardedHosts = (Array.isArray(forwardedHost) ? forwardedHost : [forwardedHost])
-    .filter((value): value is string => typeof value === "string")
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim().toLowerCase());
-  const requestHost = req.headers.host?.trim().toLowerCase();
-  const hosts = process.env.NODE_ENV === "production"
-    ? requestHost ? [requestHost] : []
-    : [...(requestHost ? [requestHost] : []), ...forwardedHosts];
-  if (typeof origin !== "string" || hosts.length === 0) return false;
-
-  try {
-    const parsedOrigin = new URL(origin);
-    const protocol = parsedOrigin.protocol;
-    if (protocol !== "https:" && protocol !== "http:") return false;
-    if (process.env.NODE_ENV === "production" && protocol !== "https:") return false;
-    return hosts.includes(parsedOrigin.host.toLowerCase());
-  } catch {
-    return false;
   }
 }
 
@@ -244,47 +231,49 @@ function stringValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : String(value);
 }
 
-export function peerRefFromEntity(entity: any): PeerRef | null {
+export function peerRefFromEntity(entity: unknown): PeerRef | null {
   if (!entity || typeof entity !== "object") return null;
-  if (["user", "group", "channel"].includes(entity.type) && entity.id != null) {
+  const item = entity as LooseRecord;
+  const type = item.type;
+  if ((type === "user" || type === "group" || type === "channel") && item.id != null) {
     return {
-      type: entity.type,
-      id: stringValue(entity.id) || "",
-      accessHash: stringValue(entity.accessHash),
-      self: !!entity.self,
+      type,
+      id: stringValue(item.id) || "",
+      accessHash: stringValue(item.accessHash),
+      self: !!item.self,
     };
   }
 
-  const className = String(entity.className || "");
-  if (className.includes("User") || entity.userId != null) {
-    const id = entity.id ?? entity.userId;
+  const className = String(item.className || "");
+  if (className.includes("User") || item.userId != null) {
+    const id = item.id ?? item.userId;
     return id == null
       ? null
       : {
           type: "user",
           id: stringValue(id) || "",
-          accessHash: stringValue(entity.accessHash),
-          self: !!entity.self,
+          accessHash: stringValue(item.accessHash),
+          self: !!item.self,
         };
   }
-  if (className.includes("Channel") || entity.channelId != null) {
-    const id = entity.id ?? entity.channelId;
+  if (className.includes("Channel") || item.channelId != null) {
+    const id = item.id ?? item.channelId;
     return id == null
       ? null
       : {
           type: "channel",
           id: stringValue(id) || "",
-          accessHash: stringValue(entity.accessHash),
+          accessHash: stringValue(item.accessHash),
         };
   }
-  if (className.includes("Chat") || entity.chatId != null) {
-    const id = entity.id ?? entity.chatId;
+  if (className.includes("Chat") || item.chatId != null) {
+    const id = item.id ?? item.chatId;
     return id == null ? null : { type: "group", id: stringValue(id) || "" };
   }
   return null;
 }
 
-export function toInputPeer(peer: any) {
+export function toInputPeer(peer: unknown) {
   const ref = peerRefFromEntity(peer);
   if (!ref) throw new Error("A valid Telegram chat is required.");
   if (ref.self) return new Api.InputPeerSelf();
@@ -298,36 +287,49 @@ export function toInputPeer(peer: any) {
   return new Api.InputPeerChannel({ channelId: bigInt(ref.id), accessHash: bigInt(ref.accessHash) });
 }
 
-export function serializeUser(user: any) {
-  if (!user) return null;
+export function serializeUser(user: unknown) {
+  if (!user || typeof user !== "object") return null;
+  const value = user as LooseRecord;
   return {
-    id: stringValue(user.id) || "",
-    firstName: user.firstName || "",
-    lastName: user.lastName || "",
-    username: user.username || "",
+    id: stringValue(value.id) || "",
+    firstName: value.firstName || "",
+    lastName: value.lastName || "",
+    username: value.username || "",
   };
 }
 
-function mediaDetails(message: any) {
-  const media = message?.media;
-  if (!media) return { kind: null as string | null };
+type MediaDetails = {
+  kind: string | null;
+  mime?: string;
+  fileName?: string;
+  size?: number;
+  duration?: number;
+};
+
+function mediaDetails(message: unknown): MediaDetails {
+  const item = asRecord(message);
+  const rawMedia = item.media;
+  if (!rawMedia || typeof rawMedia !== "object") return { kind: null };
+  const media = rawMedia as LooseRecord;
   if (String(media.className || "").includes("Photo")) {
     return { kind: "photo", mime: "image/jpeg" };
   }
-  const document = media.document;
-  if (!document) return { kind: null as string | null };
-  const attrs = Array.isArray(document.attributes) ? document.attributes : [];
-  const has = (className: string) => attrs.some((attribute: any) => attribute.className === className);
-  const audio = attrs.find((attribute: any) => attribute.className === "DocumentAttributeAudio");
-  const video = attrs.find((attribute: any) => attribute.className === "DocumentAttributeVideo");
-  const filename = attrs.find((attribute: any) => attribute.className === "DocumentAttributeFilename")?.fileName;
+  const rawDocument = media.document;
+  if (!rawDocument || typeof rawDocument !== "object") return { kind: null };
+  const document = rawDocument as LooseRecord;
+  const attrs = recordList(document.attributes);
+  const has = (className: string) => attrs.some((attribute) => attribute.className === className);
+  const audio = attrs.find((attribute) => attribute.className === "DocumentAttributeAudio");
+  const video = attrs.find((attribute) => attribute.className === "DocumentAttributeVideo");
+  const rawFilename = attrs.find((attribute) => attribute.className === "DocumentAttributeFilename")?.fileName;
+  const filename = typeof rawFilename === "string" ? rawFilename : undefined;
   const mime = String(document.mimeType || "");
   const size = Number(document.size || 0);
 
   if (has("DocumentAttributeAnimated")) return { kind: "gif", mime, fileName: filename, size };
   if (has("DocumentAttributeSticker")) return { kind: "sticker", mime, fileName: filename, size };
   if (audio?.voice) return { kind: "voice", mime, fileName: filename, size, duration: Number(audio.duration || 0) };
-  if (audio) return { kind: "document", mime, fileName: audio.title || filename, size, duration: Number(audio.duration || 0) };
+  if (audio) return { kind: "document", mime, fileName: typeof audio.title === "string" ? audio.title : filename, size, duration: Number(audio.duration || 0) };
   if (video || mime.startsWith("video/")) {
     return { kind: "video", mime, fileName: filename, size, duration: Number(video?.duration || 0) };
   }
@@ -335,109 +337,117 @@ function mediaDetails(message: any) {
   return { kind: "document", mime, fileName: filename, size };
 }
 
-function senderName(message: any) {
-  const sender = message?.sender;
-  if (!sender) return undefined;
+function senderName(message: unknown) {
+  const sender = asRecord(asRecord(message).sender);
+  if (!sender || Object.keys(sender).length === 0) return undefined;
   if (sender.firstName || sender.lastName) {
     return `${sender.firstName || ""} ${sender.lastName || ""}`.trim();
   }
-  return sender.title || sender.username || undefined;
+  return typeof sender.title === "string" ? sender.title : typeof sender.username === "string" ? sender.username : undefined;
 }
 
-function serializeReactions(value: any) {
-  const results = value?.results;
+function serializeReactions(value: unknown) {
+  const results = asRecord(value).results;
   if (!Array.isArray(results)) return undefined;
-  return results.map((reactionCount: any) => {
-    const reaction = reactionCount.reaction;
+  return results.map((entry) => {
+    const reactionCount = asRecord(entry);
+    const reaction = asRecord(reactionCount.reaction);
     return {
-      emoji: reaction?.className === "ReactionEmoji"
+      emoji: reaction.className === "ReactionEmoji"
         ? reaction.emoticon
-        : `custom:${stringValue(reaction?.documentId) || ""}`,
+        : `custom:${stringValue(reaction.documentId) || ""}`,
       count: Number(reactionCount.count || 0),
       chosen: reactionCount.chosenOrder != null,
     };
   });
 }
 
-export function serializeMessage(message: any) {
+export function serializeMessage(message: unknown) {
+  const item = asRecord(message);
   const media = mediaDetails(message);
-  const peer = peerRefFromEntity(message?.peerId);
+  const peer = peerRefFromEntity(item.peerId);
   return {
-    id: stringValue(message?.id) || "",
-    content: String(message?.message || ""),
-    senderId: stringValue(message?.senderId ?? message?.fromId?.userId) || "them",
+    id: stringValue(item.id) || "",
+    content: String(item.message || ""),
+    senderId: stringValue(item.senderId ?? asRecord(item.fromId).userId) || "them",
     senderName: senderName(message),
     peerId: peer?.id || "",
     peer,
-    timestamp: Number(message?.date || 0) * 1000,
-    isRead: !message?.unread,
-    out: !!message?.out,
+    timestamp: Number(item.date || 0) * 1000,
+    isRead: !item.unread,
+    out: !!item.out,
     mediaKind: media.kind,
     mediaMime: media.mime,
     mediaFileName: media.fileName,
     mediaSize: media.size,
     mediaDuration: media.duration,
-    edited: message?.editDate != null,
-    replyToId: stringValue(message?.replyTo?.replyToMsgId),
-    reactions: serializeReactions(message?.reactions),
+    edited: item.editDate != null,
+    replyToId: stringValue(asRecord(item.replyTo).replyToMsgId),
+    reactions: serializeReactions(item.reactions),
   };
 }
 
-function messagePreview(message: any) {
+function messagePreview(message: unknown) {
+  const item = asRecord(message);
   if (!message) return "";
-  if (message.message) return String(message.message);
+  if (item.message) return String(item.message);
   const kind = mediaDetails(message).kind;
   if (kind === "photo") return "Photo";
   if (kind === "video") return "Video";
   if (kind === "voice") return "Voice message";
   if (kind === "sticker") return "Sticker";
   if (kind) return "Attachment";
-  if (message.action) return "Service message";
+  if (item.action) return "Service message";
   return "";
 }
 
-export function serializeDialog(dialog: any) {
-  const entity = dialog?.entity;
-  const className = String(entity?.className || "");
-  const peer = peerRefFromEntity(entity);
+export function serializeDialog(dialog: unknown) {
+  const item = asRecord(dialog);
+  const entity = asRecord(item.entity);
+  const className = String(entity.className || "");
+  const peer = peerRefFromEntity(item.entity);
   if (!peer) return null;
   const name =
-    dialog.title ||
+    item.title ||
     (entity.firstName
       ? `${entity.firstName} ${entity.lastName || ""}`.trim()
       : entity.username || "Unknown");
   const isUser = className === "User";
   const isChannel = className === "Channel" && !!entity.broadcast;
   const isGroup = className === "Chat" || (className === "Channel" && !entity.broadcast);
-  const muteUntil = dialog?.dialog?.notifySettings?.muteUntil;
+  const message = asRecord(item.message);
+  const muteUntil = asRecord(asRecord(item.dialog).notifySettings).muteUntil;
+  const photoId = asRecord(entity.photo).photoId;
   return {
     id: `${peer.type}:${peer.id}`,
     peer,
-  name,
-  photoId: entity.photo?.photoId != null ? String(entity.photo.photoId) : undefined,
-  lastMessage: messagePreview(dialog.message),
-    lastMessageDate: dialog.message?.date ? Number(dialog.message.date) * 1000 : null,
-    unreadCount: Number(dialog.unreadCount || 0),
-    isOnline: isUser && entity.status?.className === "UserStatusOnline",
+    name,
+    photoId: photoId != null ? String(photoId) : undefined,
+    lastMessage: messagePreview(item.message),
+    lastMessageDate: message.date ? Number(message.date) * 1000 : null,
+    unreadCount: Number(item.unreadCount || 0),
+    isOnline: isUser && asRecord(entity.status).className === "UserStatusOnline",
     isUser,
     isGroup,
     isChannel,
-    isPinned: !!dialog.pinned,
+    isPinned: !!item.pinned,
     isMuted: muteUntil != null && Number(muteUntil) !== 0,
   };
 }
 
-export function serializeUpdate(update: any) {
+export function serializeUpdate(update: unknown) {
+  const item = asRecord(update);
+  const action = asRecord(item.action);
   return {
-    className: update?.className,
-    userId: stringValue(update?.userId),
-    chatId: stringValue(update?.chatId),
-    channelId: stringValue(update?.channelId),
-    peer: peerRefFromEntity(update?.peer),
-    action: update?.action ? { className: update.action.className } : undefined,
-    maxId: Number(update?.maxId || 0),
-    messageId: stringValue(update?.messageId ?? update?.msgId),
-    reactions: serializeReactions(update?.reactions),
+    className: item.className,
+    userId: stringValue(item.userId),
+    chatId: stringValue(item.chatId),
+    channelId: stringValue(item.channelId),
+    peer: peerRefFromEntity(item.peer),
+    action: item.action ? { className: action.className } : undefined,
+    maxId: Number(item.maxId || 0),
+    messageId: stringValue(item.messageId ?? item.msgId),
+    reactions: serializeReactions(item.reactions),
   };
 }
 
@@ -470,5 +480,8 @@ export function publicTelegramError(error: unknown) {
 }
 
 export function telegramErrorCode(error: unknown) {
-  return String((error as any)?.errorMessage || (error as any)?.message || "");
+  const details = error && typeof error === "object"
+    ? error as { errorMessage?: unknown; message?: unknown }
+    : {};
+  return String(details.errorMessage || details.message || "");
 }

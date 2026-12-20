@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Api } from "telegram";
+import { Api, TelegramClient } from "telegram";
 import {
   checkTelegramAuthRateLimit,
   type TelegramAuthRateLimitAction,
 } from "../server/telegram-rate-limit.js";
 import { computeCheck } from "telegram/Password.js";
+import { applyCorsHeaders, handleCorsPreflight } from "../server/api-origin.js";
 import { AccountVaultExpiredError, isVaultSecret, MAX_TELEGRAM_ACCOUNTS, newVaultSecret, readAccounts, saveAccount, updateAccounts } from "../server/telegram-accounts.js";
 import {
   clearPendingLoginCookie,
@@ -59,6 +60,8 @@ function validPending(pending: PendingTelegramLogin | null): pending is PendingT
 }
 
 export default async function handler(req: ApiRequest, res: ServerResponse) {
+  if (handleCorsPreflight(req, res)) return;
+  applyCorsHeaders(req, res);
   if (req.method !== "POST") return methodNotAllowed(res);
   if (!isSameOrigin(req)) return sendJson(res, 403, { error: "Request origin was rejected." });
   const contentType = req.headers["content-type"];
@@ -94,7 +97,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     }
     if (await enforceAuthRateLimit(req, res, "sendCode", phone)) return;
 
-    let client: any;
+    let client: TelegramClient | null;
     try {
       client = await createTelegramClient();
       const credentials = {
@@ -127,7 +130,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     }
     if (await enforceAuthRateLimit(req, res, "signInWithCode", pending.phone)) return;
 
-    let client: any;
+    let client: TelegramClient | null;
     try {
       client = await createTelegramClient(pending.session);
       try {
@@ -191,7 +194,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     }
     if (await enforceAuthRateLimit(req, res, "checkPassword", pending.phone)) return;
 
-    let client: any;
+    let client: TelegramClient | null;
     try {
       client = await createTelegramClient(pending.session);
       const passwordInfo = await client.invoke(new Api.account.GetPassword());
@@ -239,7 +242,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
       if (!secret) {
         const session = readTelegramSession(req);
         if (!session) return sendJson(res, 200, { accounts: [], limit: MAX_TELEGRAM_ACCOUNTS });
-        let client: any;
+        let client: TelegramClient | null;
         try {
           client = await createTelegramClient(session);
           if (!(await client.checkAuthorization())) return sendJson(res, 401, { error: "Sign in to Telegram first." });
@@ -265,7 +268,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     const secret = readAccountVaultSecret(req);
     const accountId = typeof body.accountId === "string" ? body.accountId : "";
     if (!isVaultSecret(secret) || !/^\d{1,32}$/.test(accountId)) return sendJson(res, 401, { error: "Account not available." });
-    let client: any;
+    let client: TelegramClient | null;
     try {
       const account = (await readAccounts(secret)).find((item) => item.user.id === accountId);
       if (!account) return sendJson(res, 404, { error: "Account not available." });
@@ -293,8 +296,8 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     const secret = readAccountVaultSecret(req);
     const accountId = typeof body.accountId === "string" ? body.accountId : "";
     if (!isVaultSecret(secret) || !/^\d{1,32}$/.test(accountId)) return sendJson(res, 401, { error: "Account not available." });
-    let targetClient: any;
-    let currentClient: any;
+    let targetClient: TelegramClient | null;
+    let currentClient: TelegramClient | null;
     try {
       const account = (await readAccounts(secret)).find((item) => item.user.id === accountId);
       if (!account) return sendJson(res, 404, { error: "Account not available." });
@@ -328,7 +331,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     const session = readTelegramSession(req);
     if (!session) return sendJson(res, 200, { authorized: false });
 
-    let client: any;
+    let client: TelegramClient | null;
     try {
       client = await createTelegramClient(session);
       const authorized = await client.checkAuthorization();
@@ -350,7 +353,7 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
   if (action === "logout") {
     const session = readTelegramSession(req);
     const secret = readAccountVaultSecret(req);
-    let client: any;
+    let client: TelegramClient | null;
     try {
       if (secret) {
         if (!isVaultSecret(secret) || !session) return sendJson(res, 401, { error: "Account not available." });

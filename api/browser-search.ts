@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { applyCorsHeaders, getTrustedOrigin, handleCorsPreflight } from "../server/api-origin.js";
 import { checkBrowserSearchRateLimit } from "../server/telegram-rate-limit.js";
 
 type SearchProvider = "brave" | "google";
@@ -48,30 +49,18 @@ function sendJson(res: ServerResponse, status: number, body: JsonRecord) {
   res.end(JSON.stringify(body));
 }
 
-function isSameOrigin(req: ApiRequest) {
-  const origin = req.headers.origin;
-  if (typeof origin !== "string") return true;
-
-  const forwardedHost = req.headers["x-forwarded-host"];
-  const hostHeader = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
-  const host = hostHeader?.split(",")[0]?.trim() || req.headers.host;
-  if (!host) return false;
-
-  try {
-    return new URL(origin).host.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
-  }
-}
-
 function methodNotAllowed(res: ServerResponse) {
   res.setHeader("Allow", "GET");
   sendJson(res, 405, { error: "Method not allowed." });
 }
 
 export default async function handler(req: ApiRequest, res: ServerResponse) {
+  if (handleCorsPreflight(req, res)) return;
+  applyCorsHeaders(req, res);
   if (req.method !== "GET") return methodNotAllowed(res);
-  if (!isSameOrigin(req)) return sendJson(res, 403, { error: "Request origin was rejected." });
+  if (typeof req.headers.origin === "string" && !getTrustedOrigin(req)) {
+    return sendJson(res, 403, { error: "Request origin was rejected." });
+  }
 
   let url: URL;
   try {

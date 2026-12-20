@@ -6,6 +6,7 @@ import {
   reloadForAccountChange,
   TelegramBackendUnavailableError,
   type ConnectionState,
+  type TelegramAccount,
 } from "@/lib/telegram/client";
 import { logout as telegramLogout } from "@/lib/telegram/auth";
 
@@ -13,7 +14,7 @@ export type TgStatus = "loading" | "signed_out" | "signed_in" | "error";
 
 export function useTelegram() {
   const [status, setStatus] = useState<TgStatus>("loading");
-  const [me, setMe] = useState<any>(null);
+  const [me, setMe] = useState<TelegramAccount | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connection, setConnection] = useState<ConnectionState>(getConnectionState());
 

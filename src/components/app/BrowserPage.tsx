@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { apiCredentials, apiUrl } from "@/lib/api";
 
 type SearchProvider = "brave" | "google";
 type BrowserEntry =
@@ -81,8 +82,9 @@ export function BrowserPage() {
     setSearchLoading(true);
     try {
       const params = new URLSearchParams({ q: entry.value, provider: entry.provider });
-      const response = await fetch(`/api/browser-search?${params.toString()}`, {
+      const response = await fetch(apiUrl(`/api/browser-search?${params.toString()}`), {
         headers: { Accept: "application/json" },
+        credentials: apiCredentials(),
       });
       const payload: unknown = await response.json().catch(() => null);
       const data = typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : {};

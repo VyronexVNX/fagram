@@ -6,8 +6,6 @@ import { FagramLogo } from "@/components/FagramLogo";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { AiAssistantPage } from "@/components/app/AiAssistantPage";
 import { BrowserPage } from "@/components/app/BrowserPage";
-import { CallOverlay } from "@/components/app/CallOverlay";
-import { CallsPage, type CallMode } from "@/components/app/CallsPage";
 import { ChatList } from "@/components/app/ChatList";
 import { MobileNavigation, NavigationRail, type AppSection } from "@/components/app/Navigation";
 import { ProfilePage } from "@/components/app/ProfilePage";
@@ -21,7 +19,8 @@ import { useChatMessages } from "@/hooks/useChatMessages";
 import { useDialogs } from "@/hooks/useDialogs";
 import { useDialogPhotos } from "@/hooks/useDialogPhotos";
 import { useTelegram } from "@/hooks/useTelegram";
-import { getPeerProfile, setEmojiStatus, setProfileEmoji, type DialogItem } from "@/lib/telegram/dialogs";
+import { isNativeApp } from "@/lib/api";
+import { getPeerProfile, setEmojiStatus, setProfileEmoji } from "@/lib/telegram/dialogs";
 import { disableWebPush, enableWebPush, getWebPushEnabled } from "@/lib/web-push";
 
 const Index = () => {
@@ -30,10 +29,11 @@ const Index = () => {
   const queryClient = useQueryClient();
   const accountId = signedIn ? String(me?.id || "") : "";
   const [activeSection, setActiveSection] = useState<AppSection>("messages");
+  const nativeApp = isNativeApp();
   const pushQuery = useQuery({
     queryKey: ["web-push-subscription", accountId],
     queryFn: getWebPushEnabled,
-    enabled: !!accountId && activeSection === "settings",
+    enabled: !!accountId && activeSection === "settings" && !nativeApp,
     staleTime: 30_000,
     retry: false,
   });
@@ -51,7 +51,6 @@ const Index = () => {
   const dialogs = useDialogPhotos(rawDialogs, accountId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [activeCall, setActiveCall] = useState<{ contact: DialogItem; mode: CallMode } | null>(null);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
   useEffect(() => {
@@ -189,8 +188,6 @@ const Index = () => {
         return <AiAssistantPage />;
       case "stories":
         return <StoriesPage />;
-      case "calls":
-        return <CallsPage dialogs={dialogs} onStartCall={(contact, mode) => setActiveCall({ contact, mode })} />;
       case "wallet":
         return <WalletPage />;
       case "browser":
@@ -210,6 +207,7 @@ const Index = () => {
           <SettingsPage
             accountId={accountId}
             notificationsEnabled={notificationsEnabled}
+            notificationsAvailable={!nativeApp}
             notificationsBusy={notificationsBusy || pushQuery.isFetching}
             notificationsError={notificationsError}
             onNotificationsChange={handleNotificationsChange}
@@ -243,7 +241,6 @@ const Index = () => {
         )}
       </div>
       {selected && <PeerProfileDialog key={selected.id} dialog={selected} accountId={accountId} open={profileOpen} onOpenChange={setProfileOpen} />}
-      {activeCall && <CallOverlay contact={activeCall.contact} mode={activeCall.mode} onEnd={() => setActiveCall(null)} />}
     </div>
   );
 };
