@@ -6,9 +6,33 @@ const root = document.getElementById("root")!;
 
 if (!isNativeApp() && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
-      console.error("[Fagram] Service worker registration failed:", error);
-    });
+    if (import.meta.env.PROD) {
+      void navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .catch((error: unknown) => {
+          console.error("[Fagram] Service worker registration failed:", error);
+        });
+      return;
+    }
+
+    // Dev servers serve fresh modules and assets; a previously installed
+    // worker would keep replaying cached images and shells, so remove it.
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) =>
+        Promise.all(registrations.map((registration) => registration.unregister())),
+      )
+      .then(() => ("caches" in window ? caches.keys() : Promise.resolve<string[]>([])))
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((cacheName) => cacheName.startsWith("fagram-shell-"))
+            .map((cacheName) => caches.delete(cacheName)),
+        ),
+      )
+      .catch((error: unknown) => {
+        console.debug("[Fagram] Service worker cleanup skipped:", error);
+      });
   });
 }
 

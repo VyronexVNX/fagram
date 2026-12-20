@@ -1,4 +1,4 @@
-const CACHE_NAME = "fagram-shell-v4";
+const CACHE_NAME = "fagram-shell-v5";
 const APP_SHELL_URL = new URL("/", self.location.origin).href;
 const PRECACHE_URLS = [
   APP_SHELL_URL,
@@ -13,7 +13,9 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: "reload" }))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -120,22 +122,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Icons and images keep stable file names: serve the cached copy immediately
-  // and refresh it in the background so a brand update lands on the next load.
+  // Icons and images keep stable file names, so always prefer the network copy
+  // when online and only fall back to the cached copy when offline.
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cachedResponse = await cache.match(request);
-      const networkResponse = fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === "basic") void cache.put(request, response.clone()).catch(() => undefined);
-          return response;
-        })
-        .catch(() => undefined);
-
-      if (cachedResponse) return cachedResponse;
-
-      const response = await networkResponse;
-      return response ?? new Response("Offline", { status: 503 });
-    }),
+    fetch(request)
+      .then((response) => {
+        if (response.ok && response.type === "basic") {
+          const copy = response.clone();
+          void caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => undefined);
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(request)) ?? new Response("Offline", { status: 503 })),
   );
 });
