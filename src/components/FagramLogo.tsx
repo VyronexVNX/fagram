@@ -1,4 +1,3 @@
-import { Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FagramLogoProps {
@@ -6,36 +5,23 @@ interface FagramLogoProps {
   className?: string;
 }
 
-const wordmarkSizes = {
-  sm: "text-[21px]",
-  md: "text-[32px]",
-  lg: "text-[42px]",
-} as const;
-
-const markSizes = {
-  md: "size-9",
-  lg: "size-12",
+const sizes = {
+  sm: "w-[76px]",
+  md: "w-[134px]",
+  lg: "w-[214px]",
 } as const;
 
 export function FagramLogo({ size = "md", className }: FagramLogoProps) {
-  if (size === "sm") {
-    return (
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center font-display font-bold leading-none tracking-[-0.04em] text-foreground",
-          wordmarkSizes.sm,
-          className,
-        )}
-      >
-        Fagram
-      </span>
-    );
-  }
-
   return (
-    <span className={cn("inline-flex shrink-0 flex-col items-center gap-3 text-foreground", className)}>
-      <Send aria-hidden="true" strokeWidth={1.5} className={markSizes[size]} />
-      <span className={cn("font-display font-bold leading-none tracking-[-0.04em]", wordmarkSizes[size])}>Fagram</span>
+    <span className={cn("inline-flex shrink-0 items-center", sizes[size], className)}>
+      <img
+        src="/fagram-logo.png"
+        alt="Fagram"
+        width={1527}
+        height={431}
+        decoding="async"
+        className="h-auto w-full invert dark:invert-0"
+      />
     </span>
   );
 }
