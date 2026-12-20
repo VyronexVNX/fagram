@@ -1,9 +1,8 @@
-const CACHE_NAME = "fagram-shell-v2";
+const CACHE_NAME = "fagram-shell-v3";
 const APP_SHELL_URL = new URL("/", self.location.origin).href;
 const PRECACHE_URLS = [
   APP_SHELL_URL,
   new URL("/manifest.webmanifest", self.location.origin).href,
-  new URL("/fagram-logo.png", self.location.origin).href,
   new URL("/fagram-icon-192.png", self.location.origin).href,
   new URL("/fagram-icon-512.png", self.location.origin).href,
   new URL("/fagram-icon-maskable-512.png", self.location.origin).href,
@@ -103,17 +102,40 @@ self.addEventListener("fetch", (event) => {
   const isStaticAsset = url.pathname.startsWith("/assets/") || /\.(?:png|jpe?g|svg|ico|webp|woff2?)$/i.test(url.pathname);
   if (!isStaticAsset) return;
 
+  // Build output is content-hashed, so it can be served straight from cache.
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+
+        return fetch(request).then(async (response) => {
+          if (response.ok && response.type === "basic") {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        });
+      }).catch(() => new Response("Offline", { status: 503 })),
+    );
+    return;
+  }
+
+  // Icons and images keep stable file names: serve the cached copy immediately
+  // and refresh it in the background so a brand update lands on the next load.
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cachedResponse = await cache.match(request);
+      const networkResponse = fetch(request)
+        .then((response) => {
+          if (response.ok && response.type === "basic") void cache.put(request, response.clone()).catch(() => undefined);
+          return response;
+        })
+        .catch(() => undefined);
+
       if (cachedResponse) return cachedResponse;
 
-      return fetch(request).then(async (response) => {
-        if (response.ok && response.type === "basic") {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(request, response.clone());
-        }
-        return response;
-      });
-    }).catch(() => new Response("Offline", { status: 503 })),
+      const response = await networkResponse;
+      return response ?? new Response("Offline", { status: 503 });
+    }),
   );
 });
