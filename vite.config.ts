@@ -15,14 +15,26 @@ const serverEnvironmentKeys = [
 ] as const;
 
 export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+
   if (mode === "development") {
-    const env = loadEnv(mode, process.cwd(), "");
     for (const key of serverEnvironmentKeys) {
       if (!process.env[key] && env[key]) process.env[key] = env[key];
     }
   }
 
+  // Env files are synced by the host, which restarts the dev server itself.
+  // Disabling Vite's own env loading keeps it from restarting a second server
+  // on every sync, so we inject the client-visible values directly instead.
+  const clientEnvDefines = Object.fromEntries(
+    Object.entries(env)
+      .filter(([key]) => key.startsWith("VITE_"))
+      .map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)]),
+  );
+
   return {
+    envFile: false,
+    define: clientEnvDefines,
     server: {
       host: "::",
       port: 8080,
