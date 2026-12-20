@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Phone, KeyRound, Shield, Loader2, ArrowRight } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { sendCode, signInWithCode, checkPassword } from "@/lib/telegram/auth";
@@ -16,14 +15,27 @@ function formatPhoneNumber(value: string) {
   return compact.startsWith("+") ? compact : `+${compact}`;
 }
 
+function normalizeDialCode(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 4);
+  return `+${digits}`;
+}
+
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+const fieldClassName =
+  "h-14 w-full rounded-xl border border-foreground/25 bg-transparent px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-foreground";
+
+const primaryButtonClassName =
+  "h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90";
+
 export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
   const [step, setStep] = useState<Step>("phone");
   const [loading, setLoading] = useState(false);
+  const [countryCode, setCountryCode] = useState("+1");
   const [phone, setPhone] = useState("");
+  const [fullPhone, setFullPhone] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [passwordHint, setPasswordHint] = useState("");
@@ -39,12 +51,14 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
 
   const handleSendCode = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!phone.trim()) return;
+    const dial = countryCode.replace(/\D/g, "");
+    const national = phone.replace(/\D/g, "");
+    if (!dial || !national) return;
     setLoading(true);
     try {
-      const normalized = formatPhoneNumber(phone);
+      const normalized = formatPhoneNumber(`+${dial}${national}`);
       const { isCodeViaApp } = await sendCode(normalized);
-      setPhone(normalized);
+      setFullPhone(normalized);
       setCode("");
       setStep("code");
       setResendCountdown(RESEND_DELAY_SECONDS);
@@ -57,10 +71,10 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
   };
 
   const handleResendCode = async () => {
-    if (loading || resendCountdown > 0) return;
+    if (loading || resendCountdown > 0 || !fullPhone) return;
     setLoading(true);
     try {
-      const { isCodeViaApp } = await sendCode(phone);
+      const { isCodeViaApp } = await sendCode(fullPhone);
       setCode("");
       setResendCountdown(RESEND_DELAY_SECONDS);
       toast.success(isCodeViaApp ? "A fresh code was sent to your Telegram app." : "Telegram sent a fresh login code.");
@@ -127,46 +141,53 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
         {step === "phone" && (
           <motion.form
             key="phone"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
             onSubmit={handleSendCode}
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
           >
-            <p className="text-center text-sm text-muted-foreground">
-              Enter your Telegram phone number to sign in. Include the country code.
-            </p>
-            <div className="relative">
-              <label className="sr-only" htmlFor="telegram-phone">Telegram phone number</label>
-              <Phone aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
+            <div className="flex h-14 items-center gap-3 rounded-xl border border-foreground/25 bg-transparent px-4 transition-colors focus-within:border-foreground">
+              <label className="sr-only" htmlFor="telegram-country-code">
+                Country calling code
+              </label>
+              <input
+                id="telegram-country-code"
+                name="countryCode"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-country-code"
+                value={countryCode}
+                onChange={(event) => setCountryCode(normalizeDialCode(event.target.value))}
+                className="w-9 bg-transparent text-[15px] font-medium text-foreground outline-none"
+                required
+              />
+              <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
+              <label className="sr-only" htmlFor="telegram-phone">
+                Phone number
+              </label>
+              <input
                 id="telegram-phone"
                 name="phone"
                 type="tel"
                 inputMode="tel"
-                autoComplete="tel"
-                placeholder="+1 555 123 4567"
+                autoComplete="tel-national"
+                placeholder="(201) 555-0192"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 autoFocus
-                className="pl-10 h-11 rounded-xl bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary"
+                className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
                 required
               />
             </div>
-            <Button
-              type="submit"
-              disabled={loading}
-              aria-busy={loading}
-              className="w-full h-11 rounded-xl gradient-primary text-primary-foreground font-semibold text-sm border-0"
-            >
+            <Button type="submit" disabled={loading} aria-busy={loading} className={primaryButtonClassName}>
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 aria-hidden="true" data-icon="inline-start" className="animate-spin" /> Sending code…
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Sending code…
                 </span>
               ) : (
-                <span className="flex items-center justify-center gap-2">
-                  Send code <ArrowRight aria-hidden="true" data-icon="inline-end" />
-                </span>
+                "Continue"
               )}
             </Button>
           </motion.form>
@@ -175,121 +196,116 @@ export function PhoneLoginFlow({ onSignedIn }: { onSignedIn: () => void }) {
         {step === "code" && (
           <motion.form
             key="code"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
             onSubmit={handleVerifyCode}
             className="flex flex-col gap-4"
           >
-            <p className="text-center text-sm text-muted-foreground" role="status">
-              Enter the code Telegram sent for <span className="font-medium text-foreground">{phone}</span>. Check your Telegram app first.
+            <p className="text-center text-sm leading-relaxed text-muted-foreground" role="status">
+              Enter the code Telegram sent to <span className="font-medium text-foreground">{fullPhone}</span>
             </p>
-            <div className="relative">
-              <label className="sr-only" htmlFor="telegram-code">Telegram login code</label>
-              <KeyRound aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="telegram-code"
-                name="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{4,8}"
-                maxLength={8}
-                placeholder="12345"
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-                autoFocus
-                className="pl-10 h-11 rounded-xl bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary tracking-widest text-center"
-                required
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={loading}
-              aria-busy={loading}
-              className="w-full h-11 rounded-xl gradient-primary text-primary-foreground font-semibold text-sm border-0"
-            >
+            <label className="sr-only" htmlFor="telegram-code">
+              Telegram login code
+            </label>
+            <input
+              id="telegram-code"
+              name="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{4,8}"
+              maxLength={8}
+              placeholder="12345"
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+              autoFocus
+              className={`${fieldClassName} text-center text-lg tracking-[0.4em]`}
+              required
+            />
+            <Button type="submit" disabled={loading} aria-busy={loading} className={primaryButtonClassName}>
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 aria-hidden="true" data-icon="inline-start" className="animate-spin" /> Verifying…
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Verifying…
                 </span>
-              ) : "Verify code"}
+              ) : (
+                "Continue"
+              )}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={loading || resendCountdown > 0}
-              onClick={handleResendCode}
-              className="w-full rounded-xl text-xs"
-            >
-              {resendCountdown > 0 ? `Resend code in ${resendCountdown}s` : "Resend code"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={loading}
-              onClick={handleChangePhone}
-              className="w-full rounded-xl text-xs text-muted-foreground"
-            >
-              Use a different phone number
-            </Button>
+            <div className="flex items-center justify-center gap-5 text-sm text-muted-foreground">
+              <button
+                type="button"
+                disabled={loading || resendCountdown > 0}
+                onClick={handleResendCode}
+                className="underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:cursor-default disabled:no-underline disabled:opacity-60"
+              >
+                {resendCountdown > 0 ? `Resend code in ${resendCountdown}s` : "Resend code"}
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleChangePhone}
+                className="underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                Change number
+              </button>
+            </div>
           </motion.form>
         )}
 
         {step === "password" && (
           <motion.form
             key="password"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
             onSubmit={handleCheckPassword}
             className="flex flex-col gap-4"
           >
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="text-center text-sm leading-relaxed text-muted-foreground">
               Two-step verification is enabled. Enter your Telegram password.
             </p>
-            <div className="relative">
-              <label className="sr-only" htmlFor="telegram-password">Telegram two-step verification password</label>
-              <Shield aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="telegram-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Cloud password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoFocus
-                className="pl-10 h-11 rounded-xl bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary"
-                required
-              />
-            </div>
+            <label className="sr-only" htmlFor="telegram-password">
+              Telegram two-step verification password
+            </label>
+            <input
+              id="telegram-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Cloud password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoFocus
+              className={fieldClassName}
+              required
+            />
             {passwordHint && (
-              <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+              <p className="rounded-xl border border-border px-4 py-3 text-xs text-muted-foreground">
                 Telegram password hint: <span className="text-foreground">{passwordHint}</span>
               </p>
             )}
-            <Button
-              type="submit"
-              disabled={loading}
-              aria-busy={loading}
-              className="w-full h-11 rounded-xl gradient-primary text-primary-foreground font-semibold text-sm border-0"
-            >
+            <Button type="submit" disabled={loading} aria-busy={loading} className={primaryButtonClassName}>
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 aria-hidden="true" data-icon="inline-start" className="animate-spin" /> Signing in…
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Signing in…
                 </span>
-              ) : "Sign in"}
+              ) : (
+                "Continue"
+              )}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={loading}
-              onClick={handleChangePhone}
-              className="w-full rounded-xl text-xs text-muted-foreground"
-            >
-              Use a different phone number
-            </Button>
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleChangePhone}
+                className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                Use a different phone number
+              </button>
+            </div>
             <p className="text-center text-xs text-muted-foreground">
               Your password is verified by Telegram and is not saved by Fagram.
             </p>

@@ -49,7 +49,7 @@ export function CallsPage({
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar className="size-11">
                         <AvatarImage src={contact.avatarUrl} alt="" />
-                        <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary font-semibold text-primary-foreground">
+                        <AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">
                           {contact.name.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>

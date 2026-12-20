@@ -180,7 +180,7 @@ export function StoriesPage() {
                 </button>
                 {groups.filter((group) => !group.isOwn && group.stories.length > 0).map((group) => (
                   <button key={`${group.peer.type}:${group.peer.id}`} type="button" className="flex w-20 flex-col items-center gap-2 text-center" onClick={() => openStory(group, group.stories[0])}>
-                    <span className={`flex size-[68px] items-center justify-center rounded-full p-1 ${group.hasUnread ? "bg-gradient-to-br from-fagram-primary to-fagram-secondary" : "bg-border"}`}>
+                    <span className={`flex size-[68px] items-center justify-center rounded-full p-1 ${group.hasUnread ? "bg-foreground" : "bg-border"}`}>
                       <Avatar className="size-14 border-2 border-card">
                         <AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">{initialsFor(group.name)}</AvatarFallback>
                       </Avatar>

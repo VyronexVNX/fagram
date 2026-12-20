@@ -11,7 +11,7 @@ import {
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/api";
 
 export type AppSection = "messages" | "stories" | "calls" | "ai" | "wallet" | "browser" | "profile" | "settings";
@@ -60,19 +60,28 @@ function NavButton({
   const Icon = item.icon;
 
   return (
-    <Button
+    <button
       type="button"
-      variant={active ? "secondary" : "ghost"}
-      size={compact ? "sm" : "icon"}
-      className={compact ? "min-h-12 h-auto min-w-0 flex-1 flex-col gap-1 rounded-xl px-1 py-2 text-[10px]" : "relative"}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
       title={compact ? undefined : item.label}
       onClick={onClick}
+      className={cn(
+        "flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        compact
+          ? cn(
+              "min-w-0 flex-1 flex-col gap-1 px-0.5 py-2.5 text-[9px] font-medium leading-none",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )
+          : cn(
+              "size-11 rounded-xl",
+              active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            ),
+      )}
     >
-      <FontAwesomeIcon icon={Icon} aria-hidden="true" className="size-4" />
-      {compact ? <span className="truncate leading-none">{item.label}</span> : <span className="sr-only">{item.label}</span>}
-    </Button>
+      <FontAwesomeIcon icon={Icon} aria-hidden="true" className={compact ? "size-[18px]" : "size-4"} />
+      {compact ? <span className="max-w-full truncate">{item.label}</span> : <span className="sr-only">{item.label}</span>}
+    </button>
   );
 }
 
@@ -91,17 +100,15 @@ export function NavigationRail({
 
   return (
     <aside className="hidden h-full w-[68px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar px-2 py-3 text-sidebar-foreground md:flex">
-      <Button
+      <button
         type="button"
-        variant="default"
-        size="icon"
-        className="rounded-2xl shadow-sm"
         aria-label="Open chats"
         onClick={() => onSectionChange("messages")}
+        className="flex size-11 items-center justify-center rounded-xl border border-border text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <FontAwesomeIcon icon={faMessage} aria-hidden="true" className="size-4" />
-      </Button>
-      <nav className="mt-6 flex flex-1 flex-col items-center gap-2" aria-label="Main navigation">
+      </button>
+      <nav className="mt-6 flex flex-1 flex-col items-center gap-1.5" aria-label="Main navigation">
         {items.map((item) => (
           <NavButton
             key={item.id}
@@ -111,23 +118,21 @@ export function NavigationRail({
           />
         ))}
       </nav>
-      <Button
+      <button
         type="button"
-        variant={activeSection === "profile" ? "secondary" : "ghost"}
-        size="icon"
-        className="rounded-full p-0"
+        className="rounded-full p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Open profile"
         aria-current={activeSection === "profile" ? "page" : undefined}
         title="Profile"
         onClick={() => onSectionChange("profile")}
       >
-        <Avatar className="size-9">
+        <Avatar className={cn("size-9 border", activeSection === "profile" ? "border-foreground" : "border-border")}>
           <AvatarImage src={user?.photoUrl} alt="" />
-          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+          <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">
             {userInitials(user)}
           </AvatarFallback>
         </Avatar>
-      </Button>
+      </button>
     </aside>
   );
 }
@@ -142,27 +147,14 @@ export function MobileNavigation({
   includePreviewFeatures?: boolean;
 }) {
   const items = visibleNavigationItems(includePreviewFeatures);
-  const primaryItems = items.filter((item) => item.id !== "messages" && item.id !== "stories" && item.id !== "ai");
-  const secondaryItems = items.filter((item) => item.id === "messages" || item.id === "stories" || item.id === "ai");
 
   return (
     <nav
-      className="shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] pt-1 md:hidden"
+      className="shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       aria-label="Main navigation"
     >
-      <div className="flex gap-1 px-1">
-        {primaryItems.map((item) => (
-          <NavButton
-            key={item.id}
-            item={item}
-            active={activeSection === item.id}
-            compact
-            onClick={() => onSectionChange(item.id)}
-          />
-        ))}
-      </div>
-      <div className="mt-1 flex gap-1 border-t border-border/70 px-1 pt-1">
-        {secondaryItems.map((item) => (
+      <div className="flex items-stretch gap-0.5 px-1">
+        {items.map((item) => (
           <NavButton
             key={item.id}
             item={item}

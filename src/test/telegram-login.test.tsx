@@ -26,23 +26,28 @@ describe("Telegram phone login", () => {
 
     render(<PhoneLoginFlow onSignedIn={onSignedIn} />);
 
-    fireEvent.change(screen.getByLabelText("Telegram phone number"), {
-      target: { value: "+1 (415) 555-0123" },
+    const submitForm = (input: HTMLElement) => {
+      const form = input.closest("form");
+      if (!form) throw new Error("Input is not inside a form");
+      fireEvent.submit(form);
+    };
+
+    fireEvent.change(screen.getByLabelText("Phone number"), {
+      target: { value: "(415) 555-0123" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /send code/i }));
+    submitForm(screen.getByLabelText("Phone number"));
 
     await waitFor(() => expect(sendCode).toHaveBeenCalledWith("+14155550123"));
-    fireEvent.change(await screen.findByLabelText("Telegram login code"), {
-      target: { value: "12345" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /verify code/i }));
+    const codeInput = await screen.findByLabelText("Telegram login code");
+    fireEvent.change(codeInput, { target: { value: "12345" } });
+    submitForm(codeInput);
 
-    expect(await screen.findByLabelText("Telegram two-step verification password")).toBeInTheDocument();
+    const passwordInput = await screen.findByLabelText("Telegram two-step verification password");
     expect(await screen.findByText(/Use your saved phrase/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Telegram two-step verification password"), {
+    fireEvent.change(passwordInput, {
       target: { value: "telegram-cloud-password" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    submitForm(passwordInput);
 
     await waitFor(() => {
       expect(signInWithCode).toHaveBeenCalledWith("12345");

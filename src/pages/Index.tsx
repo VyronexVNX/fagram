@@ -105,12 +105,10 @@ const Index = () => {
   if (status === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-4">
-          <div className="relative">
-            <div className="absolute inset-0 animate-pulse rounded-full opacity-40 gradient-primary blur-xl" />
-            <Loader2 className="relative size-12 animate-spin text-primary" aria-hidden="true" />
-          </div>
-          <p className="font-medium text-muted-foreground">Connecting to Telegram…</p>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center gap-6">
+          <FagramLogo size="lg" />
+          <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm text-muted-foreground">Connecting to Telegram…</p>
         </motion.div>
       </div>
     );
@@ -119,10 +117,12 @@ const Index = () => {
   if (status === "error") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="glass-panel max-w-sm rounded-2xl p-6 text-center">
-          <FagramLogo size="lg" showGlow />
+        <div className="w-full max-w-sm rounded-2xl border border-border p-6 text-center">
+          <FagramLogo size="md" />
           <p className="mt-4 text-sm text-destructive">{error}</p>
-          <button type="button" onClick={refresh} className="mt-4 text-sm text-primary underline">Retry</button>
+          <button type="button" onClick={refresh} className="mt-4 text-sm text-foreground underline underline-offset-4">
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -144,6 +144,7 @@ const Index = () => {
       onSelect={setSelectedId}
       user={me}
       onRetry={() => void refreshDialogs()}
+      onOpenStories={() => changeSection("stories")}
     />
   );
   const chatPane = selected ? (
@@ -200,6 +201,7 @@ const Index = () => {
             error={profileError}
             onSetEmojiStatus={setEmojiStatus}
             onSetProfileEmoji={setProfileEmoji}
+            onOpenSettings={() => changeSection("settings")}
           />
         );
       case "settings":
