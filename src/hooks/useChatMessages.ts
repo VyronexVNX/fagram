@@ -20,20 +20,24 @@ import {
   type ChatMessage,
   type MediaKind,
   type StickerItem,
+  type TelegramPeerRef,
 } from "@/lib/telegram/dialogs";
+import type { TelegramRawUpdate } from "@/lib/telegram/client";
 
 const PAGE_SIZE = 30;
 
-function peerKeyOf(peer: any): string {
-  return peer?.type && peer?.id != null ? `${peer.type}:${peer.id}` : "";
+function peerKeyOf(peer: unknown): string {
+  if (!peer || typeof peer !== "object") return "";
+  const value = peer as { type?: unknown; id?: unknown };
+  return typeof value.type === "string" && value.id != null ? `${value.type}:${value.id}` : "";
 }
 
-function updatePeerKey(update: any): string {
-  const peerKey = peerKeyOf(update?.peer);
+function updatePeerKey(update: TelegramRawUpdate): string {
+  const peerKey = peerKeyOf(update.peer);
   if (peerKey) return peerKey;
-  if (update?.userId != null) return `user:${update.userId}`;
-  if (update?.chatId != null) return `group:${update.chatId}`;
-  if (update?.channelId != null) return `channel:${update.channelId}`;
+  if (update.userId != null) return `user:${update.userId}`;
+  if (update.chatId != null) return `group:${update.chatId}`;
+  if (update.channelId != null) return `channel:${update.channelId}`;
   return "";
 }
 
@@ -43,7 +47,7 @@ function mergeReloadedHistory(previous: ChatMessage[], latest: ChatMessage[]) {
   return [...latest, ...transient.filter((message) => !latestIds.has(message.id))];
 }
 
-export function useChatMessages(peer: any | null) {
+export function useChatMessages(peer: TelegramPeerRef | null) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -85,7 +89,7 @@ export function useChatMessages(peer: any | null) {
         return;
       }
 
-      const message = event?.message as (ChatMessage & { peer?: any }) | undefined;
+      const message = event.message as (ChatMessage & { peer?: TelegramPeerRef }) | undefined;
       if (!message) return;
       if (peerKeyOf(message.peer) !== targetKey) return;
 

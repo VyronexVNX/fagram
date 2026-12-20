@@ -87,7 +87,8 @@ describe("browser search API", () => {
   });
 
   it("requires the Google Custom Search engine ID", async () => {
-    vi.stubEnv("BRAVE_SEARCH_API_KEY", "");
+    vi.stubEnv("GOOGLE_CUSTOM_SEARCH_API_KEY", "google-test-key");
+    vi.stubEnv("GOOGLE_CUSTOM_SEARCH_ENGINE_ID", "");
     const response = makeResponse();
 
     await handler(makeRequest("/api/browser-search?q=sample&provider=google"), response);

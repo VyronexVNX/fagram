@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generateText, gateway } from "ai";
+import { applyCorsHeaders, handleCorsPreflight } from "../server/api-origin.js";
 import { checkAiAssistantRateLimit } from "../server/telegram-rate-limit.js";
 import { createTelegramClient, disconnectTelegramClient, isSameOrigin, readJsonBody, readTelegramSession, sendJson } from "../server/telegram.js";
 
@@ -20,6 +21,8 @@ function methodNotAllowed(res: ServerResponse) {
 }
 
 export default async function handler(req: ApiRequest, res: ServerResponse) {
+  if (handleCorsPreflight(req, res)) return;
+  applyCorsHeaders(req, res);
   if (req.method !== "POST") return methodNotAllowed(res);
   if (!isSameOrigin(req)) return sendJson(res, 403, { error: "Request origin was rejected." });
 

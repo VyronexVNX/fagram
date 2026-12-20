@@ -57,7 +57,12 @@ export function useConversations(userId: string | undefined) {
       // Get profile info for other participants
       const otherUserIds = [...new Set(allParticipants?.map((p) => p.user_id) || [])];
       
-      let profilesMap: Record<string, any> = {};
+      const profilesMap: Record<string, {
+        display_name?: string | null;
+        username?: string | null;
+        avatar_url?: string | null;
+        is_online?: boolean | null;
+      }> = {};
       if (otherUserIds.length > 0) {
         const { data: profiles } = await supabase
           .from("profiles")
@@ -76,7 +81,7 @@ export function useConversations(userId: string | undefined) {
         .in("conversation_id", conversationIds)
         .order("created_at", { ascending: false });
 
-      const lastMessageMap: Record<string, any> = {};
+      const lastMessageMap: Record<string, { content?: string | null; created_at?: string | null }> = {};
       lastMessages?.forEach((msg) => {
         if (!lastMessageMap[msg.conversation_id]) {
           lastMessageMap[msg.conversation_id] = msg;

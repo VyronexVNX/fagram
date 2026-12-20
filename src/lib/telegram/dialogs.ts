@@ -2,11 +2,13 @@ import {
   requestTelegram,
   subscribeNewMessages as subscribeToNewMessages,
   subscribeRawUpdates as subscribeToRawUpdates,
+  type TelegramMessageEvent,
+  type TelegramRawUpdate,
 } from "./client";
 
 export interface DialogItem {
   id: string;
-  peer: any;
+  peer: TelegramPeerRef;
   name: string;
   avatarUrl?: string;
   photoId?: string;
@@ -93,10 +95,20 @@ export interface SearchHit {
   name: string;
   username?: string;
   avatarUrl?: string;
-  peer: any;
+  peer: TelegramPeerRef;
   isUser: boolean;
   isGroup: boolean;
   isChannel: boolean;
+}
+
+export interface StickerDocument {
+  id: string;
+  accessHash: string;
+  fileReference: string;
+  dcId: number;
+  mimeType: string;
+  size: number;
+  attributes: Array<Record<string, unknown>>;
 }
 
 export interface StickerItem {
@@ -109,7 +121,7 @@ export interface StickerItem {
   isVideo: boolean;
   w?: number;
   h?: number;
-  doc: any;
+  doc: StickerDocument;
 }
 
 export type EmojiScope = "emoji" | "status" | "profile";
@@ -154,28 +166,47 @@ export interface GifResultsResponse {
 const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
 export const mediaBlobCache = new Map<string, string>();
 
-function normalizeMessage(value: any): ChatMessage {
+type LooseRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): LooseRecord {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as LooseRecord : {};
+}
+
+function normalizeMessage(value: unknown): ChatMessage {
+  const record = asRecord(value);
   return {
-    ...value,
-    id: String(value?.id ?? ""),
-    content: String(value?.content ?? ""),
-    senderId: String(value?.senderId ?? "them"),
-    peerId: value?.peerId == null ? undefined : String(value.peerId),
-    timestamp: value?.timestamp instanceof Date
-      ? value.timestamp
-      : new Date(Number(value?.timestamp) || 0),
-    isRead: !!value?.isRead,
-    out: !!value?.out,
+    ...record as Partial<ChatMessage>,
+    id: String(record.id ?? ""),
+    content: String(record.content ?? ""),
+    senderId: String(record.senderId ?? "them"),
+    peerId: record.peerId == null ? undefined : String(record.peerId),
+    peer: record.peer && typeof record.peer === "object" ? record.peer as TelegramPeerRef : undefined,
+    timestamp: record.timestamp instanceof Date
+      ? record.timestamp
+      : new Date(Number(record.timestamp) || 0),
+    isRead: !!record.isRead,
+    out: !!record.out,
   };
 }
 
-function normalizeDialog(value: any): DialogItem {
+function normalizeDialog(value: unknown): DialogItem {
+  const record = asRecord(value);
   return {
-    ...value,
-    id: String(value?.id ?? ""),
-    lastMessageDate: value?.lastMessageDate == null
+    ...record as Partial<DialogItem>,
+    id: String(record.id ?? ""),
+    peer: record.peer as TelegramPeerRef,
+    name: String(record.name ?? "Unknown"),
+    lastMessage: String(record.lastMessage ?? ""),
+    unreadCount: Number(record.unreadCount ?? 0),
+    isOnline: !!record.isOnline,
+    isUser: !!record.isUser,
+    isGroup: !!record.isGroup,
+    isChannel: !!record.isChannel,
+    isPinned: !!record.isPinned,
+    isMuted: !!record.isMuted,
+    lastMessageDate: record.lastMessageDate == null
       ? null
-      : new Date(Number(value.lastMessageDate)),
+      : new Date(Number(record.lastMessageDate)),
   };
 }
 
@@ -193,12 +224,12 @@ export function previewText(message: ChatMessage): string {
   return message.content || previewMedia(message.mediaKind, message.mediaFileName);
 }
 
-export function mapMessage(message: any): ChatMessage {
+export function mapMessage(message: unknown): ChatMessage {
   return normalizeMessage(message);
 }
 
 export async function listDialogs(): Promise<DialogItem[]> {
-  const dialogs = await requestTelegram<any[]>("listDialogs");
+  const dialogs = await requestTelegram<unknown[]>("listDialogs");
   return (dialogs || []).map(normalizeDialog);
 }
 
@@ -207,16 +238,16 @@ export function getPeerPhotos(peers: TelegramPeerRef[]): Promise<(string | null)
 }
 
 export async function getHistory(
-  peer: any,
+  peer: TelegramPeerRef,
   opts: { limit?: number; offsetId?: number } = {}
 ): Promise<ChatMessage[]> {
-  const messages = await requestTelegram<any[]>("getHistory", { peer, ...opts });
+  const messages = await requestTelegram<unknown[]>("getHistory", { peer, ...opts });
   return (messages || []).map(normalizeMessage);
 }
 
-export async function searchMessages(peer: any, query: string, limit = 30): Promise<ChatMessage[]> {
+export async function searchMessages(peer: TelegramPeerRef, query: string, limit = 30): Promise<ChatMessage[]> {
   if (!query.trim()) return [];
-  const messages = await requestTelegram<any[]>("searchMessages", { peer, query: query.trim(), limit });
+  const messages = await requestTelegram<unknown[]>("searchMessages", { peer, query: query.trim(), limit });
   return (messages || []).map(normalizeMessage);
 }
 
@@ -226,7 +257,7 @@ export async function searchGlobal(query: string, limit = 20): Promise<SearchHit
   return requestTelegram<SearchHit[]>("searchGlobal", { query: q, limit });
 }
 
-export async function resolveReplySnippets(peer: any, ids: string[]): Promise<Record<string, ReplySnippet>> {
+export async function resolveReplySnippets(peer: TelegramPeerRef, ids: string[]): Promise<Record<string, ReplySnippet>> {
   const numeric = ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 100);
   if (numeric.length === 0) return {};
   return requestTelegram<Record<string, ReplySnippet>>("resolveReplySnippets", { peer, ids: numeric });
@@ -254,7 +285,7 @@ async function fileToBase64(file: File) {
   return btoa(binary);
 }
 
-export async function downloadMessageMedia(peer: any, messageId: number | string): Promise<string | undefined> {
+export async function downloadMessageMedia(peer: TelegramPeerRef, messageId: number | string): Promise<string | undefined> {
   const cacheKey = `${peer?.type || "peer"}:${peer?.id}:${messageId}`;
   const cached = mediaBlobCache.get(cacheKey);
   if (cached) return cached;
@@ -272,29 +303,29 @@ export async function downloadMessageMedia(peer: any, messageId: number | string
   }
 }
 
-export async function sendText(peer: any, text: string, replyToId?: string): Promise<ChatMessage> {
+export async function sendText(peer: TelegramPeerRef, text: string, replyToId?: string): Promise<ChatMessage> {
   const result = await requestTelegram("sendText", { peer, text, replyToId });
   return { ...normalizeMessage(result), senderId: "me", out: true };
 }
 
-export async function editMessageText(peer: any, messageId: string, text: string): Promise<ChatMessage> {
+export async function editMessageText(peer: TelegramPeerRef, messageId: string, text: string): Promise<ChatMessage> {
   return normalizeMessage(await requestTelegram("editMessageText", { peer, messageId, text }));
 }
 
-export async function deleteMessagesFor(peer: any, ids: string[]): Promise<void> {
+export async function deleteMessagesFor(peer: TelegramPeerRef, ids: string[]): Promise<void> {
   await requestTelegram("deleteMessages", { peer, ids });
 }
 
-export async function forwardMessages(fromPeer: any, messageIds: string[], toPeer: any): Promise<ChatMessage[]> {
-  const messages = await requestTelegram<any[]>("forwardMessages", { fromPeer, messageIds, toPeer });
+export async function forwardMessages(fromPeer: TelegramPeerRef, messageIds: string[], toPeer: TelegramPeerRef): Promise<ChatMessage[]> {
+  const messages = await requestTelegram<unknown[]>("forwardMessages", { fromPeer, messageIds, toPeer });
   return (messages || []).map(normalizeMessage);
 }
 
-export async function sendReaction(peer: any, messageId: string, emoji: string | null): Promise<void> {
+export async function sendReaction(peer: TelegramPeerRef, messageId: string, emoji: string | null): Promise<void> {
   await requestTelegram("sendReaction", { peer, messageId, emoji });
 }
 
-export async function sendMedia(peer: any, file: File, caption?: string, replyToId?: string): Promise<ChatMessage> {
+export async function sendMedia(peer: TelegramPeerRef, file: File, caption?: string, replyToId?: string): Promise<ChatMessage> {
   const base64 = await fileToBase64(file);
   const result = await requestTelegram("sendMedia", {
     peer,
@@ -318,7 +349,7 @@ export async function sendMedia(peer: any, file: File, caption?: string, replyTo
   };
 }
 
-export async function sendVoiceNote(peer: any, file: File, duration: number, replyToId?: string): Promise<ChatMessage> {
+export async function sendVoiceNote(peer: TelegramPeerRef, file: File, duration: number, replyToId?: string): Promise<ChatMessage> {
   const base64 = await fileToBase64(file);
   const result = await requestTelegram("sendVoiceNote", {
     peer,
@@ -353,15 +384,15 @@ export function getCustomEmoji(emoticon: string, hash = "0"): Promise<EmojiDocum
   return requestTelegram<EmojiDocumentsResponse>("getCustomEmoji", { emoticon, hash });
 }
 
-export function getGifResults(peer: any, query: string, offset = ""): Promise<GifResultsResponse> {
+export function getGifResults(peer: TelegramPeerRef, query: string, offset = ""): Promise<GifResultsResponse> {
   return requestTelegram<GifResultsResponse>("getGifResults", { peer, query, offset });
 }
 
-export async function sendGif(peer: any, queryId: string, resultId: string): Promise<void> {
+export async function sendGif(peer: TelegramPeerRef, queryId: string, resultId: string): Promise<void> {
   await requestTelegram("sendGif", { peer, queryId, resultId });
 }
 
-export async function sendCustomEmoji(peer: any, emoji: string, documentId: string): Promise<ChatMessage> {
+export async function sendCustomEmoji(peer: TelegramPeerRef, emoji: string, documentId: string): Promise<ChatMessage> {
   const result = await requestTelegram("sendCustomEmoji", { peer, emoji, documentId });
   return { ...normalizeMessage(result), senderId: "me", out: true };
 }
@@ -406,28 +437,28 @@ export async function downloadStickerThumbnails(stickers: StickerItem[]): Promis
   }
 }
 
-export async function sendSticker(peer: any, sticker: StickerItem): Promise<ChatMessage> {
+export async function sendSticker(peer: TelegramPeerRef, sticker: StickerItem): Promise<ChatMessage> {
   const result = await requestTelegram("sendSticker", { peer, sticker });
   return { ...normalizeMessage(result), senderId: "me", out: true };
 }
 
-export async function pinDialog(peer: any, pinned: boolean): Promise<void> {
+export async function pinDialog(peer: TelegramPeerRef, pinned: boolean): Promise<void> {
   await requestTelegram("pinDialog", { peer, pinned });
 }
 
-export async function muteDialog(peer: any, muted: boolean): Promise<void> {
+export async function muteDialog(peer: TelegramPeerRef, muted: boolean): Promise<void> {
   await requestTelegram("muteDialog", { peer, muted });
 }
 
-export async function subscribeNewMessages(listener: (event: any) => void): Promise<() => void> {
+export async function subscribeNewMessages(listener: (event: TelegramMessageEvent) => void): Promise<() => void> {
   return subscribeToNewMessages(listener);
 }
 
-export async function subscribeRawUpdates(listener: (update: any) => void): Promise<() => void> {
+export async function subscribeRawUpdates(listener: (update: TelegramRawUpdate) => void): Promise<() => void> {
   return subscribeToRawUpdates(listener);
 }
 
-export async function sendTypingAction(peer: any, typing = true): Promise<void> {
+export async function sendTypingAction(peer: TelegramPeerRef, typing = true): Promise<void> {
   try {
     await requestTelegram("sendTypingAction", { peer, typing });
   } catch {
@@ -435,7 +466,7 @@ export async function sendTypingAction(peer: any, typing = true): Promise<void> 
   }
 }
 
-export async function markRead(peer: any, maxId = 0): Promise<void> {
+export async function markRead(peer: TelegramPeerRef, maxId = 0): Promise<void> {
   try {
     await requestTelegram("markRead", { peer, maxId });
   } catch {
@@ -443,10 +474,14 @@ export async function markRead(peer: any, maxId = 0): Promise<void> {
   }
 }
 
-export function senderNameFromEvent(event: any): string | undefined {
-  return event?.message?.senderName;
+export function senderNameFromEvent(event: TelegramMessageEvent): string | undefined {
+  const name = event.message?.senderName;
+  return typeof name === "string" ? name : undefined;
 }
 
-export function mediaKindFromMessage(message: any): MediaKind {
-  return message?.mediaKind ?? null;
+export function mediaKindFromMessage(message: unknown): MediaKind {
+  const kind = asRecord(message).mediaKind;
+  return kind === "photo" || kind === "video" || kind === "document" || kind === "voice" || kind === "sticker" || kind === "gif"
+    ? kind
+    : null;
 }

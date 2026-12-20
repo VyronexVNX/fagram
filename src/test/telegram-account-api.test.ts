@@ -26,9 +26,9 @@ const user = { id: "123", firstName: "Alex", lastName: "", username: "alex" };
 
 async function request(accountId: string, withSecret = true, body: Record<string, string> = { action: "switchAccount", accountId }) {
   const headers: Record<string, string> = {};
-  const req: any = { method: "POST", headers: { origin: "http://localhost", host: "localhost", "content-type": "application/json", ...(withSecret ? { cookie: `fagram_tg_accounts=${Buffer.from(secret).toString("base64url")}` } : {}) }, body };
+  const req = { method: "POST", headers: { origin: "http://localhost", host: "localhost", "content-type": "application/json", ...(withSecret ? { cookie: `fagram_tg_accounts=${Buffer.from(secret).toString("base64url")}` } : {}) }, body } as unknown as Parameters<typeof handler>[0];
   let response = "";
-  const res: any = { statusCode: 0, setHeader: (name: string, value: unknown) => { headers[name] = value as string; }, getHeader: (name: string) => headers[name], end: (value: string) => { response = value; } };
+  const res = { statusCode: 0, setHeader: (name: string, value: unknown) => { headers[name] = value as string; }, getHeader: (name: string) => headers[name], end: (value: string) => { response = value; } } as unknown as Parameters<typeof handler>[1];
   await handler(req, res);
   return { status: res.statusCode, body: JSON.parse(response), headers };
 }

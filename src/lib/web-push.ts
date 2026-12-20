@@ -1,14 +1,16 @@
+import { apiCredentials, apiUrl, isNativeApp } from "@/lib/api";
+
 type PushApiResponse = { enabled?: boolean; publicKey?: string; error?: string };
 
 function isPushSupported() {
-  return typeof window !== "undefined" && window.isSecureContext &&
+  return typeof window !== "undefined" && !isNativeApp() && window.isSecureContext &&
     "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
 async function requestPushApi(body: Record<string, unknown>): Promise<PushApiResponse> {
-  const response = await fetch("/api/telegram-push", {
+  const response = await fetch(apiUrl("/api/telegram-push"), {
     method: "POST",
-    credentials: "same-origin",
+    credentials: apiCredentials(),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });

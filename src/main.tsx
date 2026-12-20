@@ -1,9 +1,10 @@
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import { isNativeApp } from "@/lib/api";
 
 const root = document.getElementById("root")!;
 
-if ("serviceWorker" in navigator) {
+if (!isNativeApp() && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
       console.error("[Fagram] Service worker registration failed:", error);

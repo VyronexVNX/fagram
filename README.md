@@ -4,7 +4,7 @@ Build my own telegram app that works in real-time, should have some exciting fea
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://fagram.lovable.app
+**Live app**: https://fagram.vercel.app
 
 ## Build with Lovable
 
@@ -45,3 +45,16 @@ VITE_INFURA_BSC_API_KEY=your_rotated_infura_project_key
 ```
 
 For Vercel, add it under **Project Settings → Environment Variables** and redeploy. Vite `VITE_` variables are included in browser assets and requests, so this is not a secret: restrict the Infura project key to the deployed site origins and required API/network in the Infura dashboard. The key previously pasted into chat should be rotated. Never put a private key or recovery phrase in an environment variable or this app.
+
+## Android and iOS builds
+
+Capacitor packages the built web app and loads it from the app-specific origin `https://fagram` on Android and `capacitor://fagram` on iOS. Those origins are trusted by the API for credentialed CORS and WebSocket requests.
+
+Packaged builds call `https://fagram.vercel.app` by default. To test against another HTTPS deployment, set `VITE_API_BASE_URL` before building (for example `VITE_API_BASE_URL=https://staging.example.com`). Add any additional native origin to the server's comma-separated `FAGRAM_NATIVE_ORIGINS` allowlist. Production builds reject cleartext HTTP traffic.
+
+```sh
+npm run mobile:build
+npm run mobile:android
+```
+
+Calls are available only in the clearly labelled `/preview` demo. The signed-in app does not present simulated calling. The wallet requires an injected EVM browser wallet and is hidden inside the bundled native app. Web Push is browser-only and is shown as unavailable inside the native app.

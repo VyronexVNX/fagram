@@ -205,7 +205,7 @@ export default function PreviewPage() {
 
   return (
     <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-background text-foreground">
-      <NavigationRail activeSection={activeSection} onSectionChange={changeSection} user={{ firstName: "Alex", lastName: "Morgan" }} />
+      <NavigationRail activeSection={activeSection} onSectionChange={changeSection} user={{ firstName: "Alex", lastName: "Morgan" }} includePreviewFeatures />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -265,6 +265,7 @@ export default function PreviewPage() {
         <MobileNavigation
           activeSection={showMobileOverview ? null : activeSection}
           onSectionChange={changeSection}
+          includePreviewFeatures
         />
       </div>
       {activeCall && <CallOverlay contact={activeCall.contact} mode={activeCall.mode} onEnd={() => setActiveCall(null)} />}

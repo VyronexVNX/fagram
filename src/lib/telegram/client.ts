@@ -1,3 +1,5 @@
+import { apiCredentials, apiUrl, apiWebSocketUrl } from "@/lib/api";
+
 export type ConnectionState =
   | "connecting"
   | "connected"
@@ -12,8 +14,30 @@ export class TelegramBackendUnavailableError extends Error {
   }
 }
 
+export type TelegramAccount = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  username: string;
+};
+
+export type TelegramMessageEvent = {
+  type?: "reconnected";
+  message?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+export type TelegramRawUpdate = {
+  className?: string;
+  peer?: unknown;
+  userId?: unknown;
+  chatId?: unknown;
+  channelId?: unknown;
+  [key: string]: unknown;
+};
+
 type PendingRequest = {
-  resolve: (value: any) => void;
+  resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timeout: ReturnType<typeof setTimeout>;
 };
@@ -27,8 +51,8 @@ let hasConnectedOnce = false;
 let requestSequence = 0;
 
 const stateListeners = new Set<(state: ConnectionState) => void>();
-const newMessageListeners = new Set<(event: any) => void>();
-const rawUpdateListeners = new Set<(update: any) => void>();
+const newMessageListeners = new Set<(event: TelegramMessageEvent) => void>();
+const rawUpdateListeners = new Set<(update: TelegramRawUpdate) => void>();
 const pendingRequests = new Map<string, PendingRequest>();
 
 function setConnectionState(next: ConnectionState) {
@@ -59,7 +83,7 @@ function hasRealtimeSubscribers() {
   return newMessageListeners.size > 0 || rawUpdateListeners.size > 0;
 }
 
-function dispatchNewMessage(event: any) {
+function dispatchNewMessage(event: TelegramMessageEvent) {
   for (const listener of newMessageListeners) {
     try {
       listener(event);
@@ -69,7 +93,7 @@ function dispatchNewMessage(event: any) {
   }
 }
 
-function dispatchRawUpdate(update: any) {
+function dispatchRawUpdate(update: TelegramRawUpdate) {
   for (const listener of rawUpdateListeners) {
     try {
       listener(update);
@@ -79,11 +103,12 @@ function dispatchRawUpdate(update: any) {
   }
 }
 
-function hydrateMessage(message: any) {
+function hydrateMessage(message: unknown): unknown {
   if (!message || typeof message !== "object") return message;
+  const record = message as Record<string, unknown>;
   return {
-    ...message,
-    timestamp: new Date(Number(message.timestamp) || 0),
+    ...record,
+    timestamp: new Date(Number(record.timestamp) || 0),
   };
 }
 
@@ -115,13 +140,11 @@ function ensureSocket(): Promise<WebSocket> {
   }
 
   setConnectionState(hasConnectedOnce ? "reconnecting" : "connecting");
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const nextSocket = new WebSocket(`${protocol}//${window.location.host}/api/telegram-ws`);
+  const nextSocket = new WebSocket(apiWebSocketUrl("/api/telegram-ws"));
   socket = nextSocket;
   let settled = false;
-  let connection: Promise<WebSocket>;
 
-  connection = new Promise<WebSocket>((resolve, reject) => {
+  const connection = new Promise<WebSocket>((resolve, reject) => {
     const readyTimeout = setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -130,9 +153,11 @@ function ensureSocket(): Promise<WebSocket> {
     }, 25_000);
 
     nextSocket.addEventListener("message", (event) => {
-      let message: any;
+      let message: Record<string, unknown>;
       try {
-        message = JSON.parse(String(event.data));
+        const parsed: unknown = JSON.parse(String(event.data));
+        if (!parsed || typeof parsed !== "object") return;
+        message = parsed as Record<string, unknown>;
       } catch {
         return;
       }
@@ -152,7 +177,10 @@ function ensureSocket(): Promise<WebSocket> {
       }
 
       if (message.type === "newMessage") {
-        dispatchNewMessage({ message: hydrateMessage(message.message) });
+        const hydrated = hydrateMessage(message.message);
+        dispatchNewMessage({
+          message: hydrated && typeof hydrated === "object" ? hydrated as Record<string, unknown> : undefined,
+        });
         return;
       }
 
@@ -167,12 +195,12 @@ function ensureSocket(): Promise<WebSocket> {
         clearTimeout(pending.timeout);
         pendingRequests.delete(message.id);
         if (message.success) pending.resolve(message.result);
-        else pending.reject(new Error(message.error || "Telegram request failed."));
+        else pending.reject(new Error(typeof message.error === "string" ? message.error : "Telegram request failed."));
         return;
       }
 
       if (message.type === "error") {
-        const error = new Error(message.error || "Telegram connection failed.");
+        const error = new Error(typeof message.error === "string" ? message.error : "Telegram connection failed.");
         if (!settled) {
           settled = true;
           clearTimeout(readyTimeout);
@@ -220,7 +248,7 @@ function ensureSocket(): Promise<WebSocket> {
   return connection;
 }
 
-export async function requestTelegram<T = any>(action: string, payload: Record<string, any> = {}): Promise<T> {
+export async function requestTelegram<T = unknown>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   const activeSocket = await ensureSocket();
   const id = `${Date.now().toString(36)}-${(++requestSequence).toString(36)}`;
 
@@ -230,7 +258,7 @@ export async function requestTelegram<T = any>(action: string, payload: Record<s
       reject(new Error("Telegram request timed out. Check the conversation before retrying."));
     }, 45_000);
 
-    pendingRequests.set(id, { resolve, reject, timeout });
+    pendingRequests.set(id, { resolve: (value) => resolve(value as T), reject, timeout });
     try {
       activeSocket.send(JSON.stringify({ type: "request", id, action, payload }));
     } catch {
@@ -241,12 +269,12 @@ export async function requestTelegram<T = any>(action: string, payload: Record<s
   });
 }
 
-export async function requestTelegramAuth<T = any>(action: string, payload: Record<string, any> = {}): Promise<T> {
+export async function requestTelegramAuth<T = unknown>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch("/api/telegram-auth", {
+    response = await fetch(apiUrl("/api/telegram-auth"), {
       method: "POST",
-      credentials: "same-origin",
+      credentials: apiCredentials(),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, ...payload }),
     });
@@ -254,17 +282,18 @@ export async function requestTelegramAuth<T = any>(action: string, payload: Reco
     throw new TelegramBackendUnavailableError();
   }
 
-  const data = await response.json().catch(() => null);
+  const data: unknown = await response.json().catch(() => null);
   if (!data || typeof data !== "object") throw new TelegramBackendUnavailableError();
-  if (!response.ok) throw new Error(data.error || "Telegram authentication failed.");
+  const authPayload = data as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof authPayload.error === "string" ? authPayload.error : "Telegram authentication failed.");
   return data as T;
 }
 
 export function getTelegramSession() {
-  return requestTelegramAuth<{ authorized: boolean; user?: any; error?: string }>("session");
+  return requestTelegramAuth<{ authorized: boolean; user?: TelegramAccount; error?: string }>("session");
 }
 
-export async function subscribeNewMessages(listener: (event: any) => void): Promise<() => void> {
+export async function subscribeNewMessages(listener: (event: TelegramMessageEvent) => void): Promise<() => void> {
   newMessageListeners.add(listener);
   void ensureSocket().catch(() => {});
   return () => {
@@ -273,7 +302,7 @@ export async function subscribeNewMessages(listener: (event: any) => void): Prom
   };
 }
 
-export async function subscribeRawUpdates(listener: (update: any) => void): Promise<() => void> {
+export async function subscribeRawUpdates(listener: (update: TelegramRawUpdate) => void): Promise<() => void> {
   rawUpdateListeners.add(listener);
   void ensureSocket().catch(() => {});
   return () => {

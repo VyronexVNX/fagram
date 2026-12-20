@@ -62,7 +62,13 @@ export function useMessages(conversationId: string | null) {
           filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
-          const newMsg = payload.new as any;
+          const newMsg = payload.new as {
+            id: string;
+            content: string;
+            sender_id: string;
+            created_at: string;
+            is_read?: boolean | null;
+          };
           setMessages((prev) => [
             ...prev,
             {
