@@ -1,23 +1,16 @@
-import { Bell, Check, Laptop2, LogOut, Moon, Palette, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Bell, Check, Laptop2, LogOut, Moon, Palette, ShieldCheck, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { useAppTheme, type AccentChoice, type ThemeChoice } from "./ThemeProvider";
+import { useAppTheme, type ThemeChoice } from "./ThemeProvider";
 import { TelegramConfigSettings } from "./TelegramConfigSettings";
 import { AccountManager } from "./AccountManager";
 
 const themes = [
-  { id: "dark", label: "Black", description: "True black", icon: Moon },
-  { id: "midnight", label: "Midnight", description: "Soft dark blue", icon: Sparkles },
-  { id: "light", label: "Light", description: "Bright & clear", icon: Sun },
+  { id: "dark", label: "Pure Dark", description: "#000000 & white", icon: Moon },
+  { id: "light", label: "Light", description: "#FFFFFF & black", icon: Sun },
   { id: "system", label: "System", description: "Match device", icon: Laptop2 },
-] as const;
-
-const accents = [
-  { id: "ocean", label: "Ocean", color: "hsl(198 100% 47%)" },
-  { id: "teal", label: "Teal", color: "hsl(174 76% 30%)" },
-  { id: "rose", label: "Rose", color: "hsl(342 69% 43%)" },
 ] as const;
 
 function SectionHeading({ icon: Icon, title, description }: { icon: typeof Palette; title: string; description: string }) {
@@ -42,7 +35,7 @@ export function SettingsPage({ accountId = "", notificationsEnabled, notificatio
   onSignOut: () => void;
   preview?: boolean;
 }) {
-  const { theme, setTheme, accent, setAccent } = useAppTheme();
+  const { theme, setTheme } = useAppTheme();
 
   return (
     <div className="scrollbar-hide h-full min-h-0 overflow-y-auto bg-background">
@@ -57,22 +50,16 @@ export function SettingsPage({ accountId = "", notificationsEnabled, notificatio
           <div id="appearance-heading"><SectionHeading icon={Palette} title="Appearance" description="Choose the look that feels right to you." /></div>
           <div className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">Color theme</h3><span className="text-xs text-muted-foreground">Applied instantly</span></div>
-            <ToggleGroup type="single" value={theme} onValueChange={(value) => { if (themes.some((item) => item.id === value)) setTheme(value as ThemeChoice); }} aria-label="Color theme" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ToggleGroup type="single" value={theme} onValueChange={(value) => { if (themes.some((item) => item.id === value)) setTheme(value as ThemeChoice); }} aria-label="Color theme" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {themes.map(({ id, label, description, icon: Icon }) => (
-                <ToggleGroupItem key={id} value={id} variant="outline" aria-label={`${label}: ${description}`} className={cn("flex h-auto min-h-24 flex-col items-start justify-between gap-3 rounded-2xl p-3 text-left data-[state=on]:border-primary data-[state=on]:bg-primary/10", theme === id && "ring-1 ring-primary")}>
-                  <span className="flex w-full items-center justify-between"><Icon className="size-4" aria-hidden="true" />{theme === id && <Check className="size-4 text-primary" aria-hidden="true" />}</span>
+                <ToggleGroupItem key={id} value={id} variant="outline" aria-label={`${label}: ${description}`} className={cn("flex h-auto min-h-24 flex-col items-start justify-between gap-3 rounded-2xl p-3 text-left data-[state=on]:border-primary data-[state=on]:bg-secondary", theme === id && "ring-1 ring-primary")}>
+                  <span className="flex w-full items-center justify-between"><Icon className="size-4" aria-hidden="true" />{theme === id && <Check className="size-4 text-foreground" aria-hidden="true" />}</span>
                   <span className="flex flex-col gap-1"><span className="text-sm font-semibold">{label}</span><span className="text-xs font-normal text-muted-foreground">{description}</span></span>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
-          <div className="flex flex-col gap-3 border-t border-border pt-5">
-            <div><h3 className="text-sm font-semibold">Accent color</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Add a little color to buttons and highlights.</p></div>
-            <ToggleGroup type="single" value={accent} onValueChange={(value) => { if (accents.some((item) => item.id === value)) setAccent(value as AccentChoice); }} aria-label="Accent color" className="flex flex-wrap justify-start gap-2">
-              {accents.map((item) => <ToggleGroupItem key={item.id} value={item.id} variant="outline" className="h-10 gap-2 rounded-full px-4 data-[state=on]:border-primary data-[state=on]:bg-primary/10"><span className="size-3 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />{item.label}{accent === item.id && <Check className="size-3" aria-hidden="true" />}</ToggleGroupItem>)}
-            </ToggleGroup>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">Appearance changes last for this session and reset when you reload.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">Fagram uses a pure monochrome system: #000000 pitch black and crisp #FFFFFF. Appearance changes last for this session and reset when you reload.</p>
         </section>
 
         <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-5 sm:p-6">

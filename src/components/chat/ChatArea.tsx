@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Phone, Video, MoreVertical, Paperclip, Mic, Send, ArrowLeft, Loader2, Square, X } from "lucide-react";
+import { Phone, Video, MoreVertical, Plus, Mic, Send, ArrowLeft, Loader2, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -318,42 +318,56 @@ export function ChatArea({
   return (
     <div className="flex h-full flex-col bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b border-border glass-panel">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           {showBackButton && (
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={onBack}
-              className="p-1.5 rounded-full hover:bg-muted transition-colors md:hidden"
+              aria-label="Back to chats"
+              className="rounded-full p-1.5 text-foreground transition-colors hover:bg-secondary md:hidden"
             >
-              <ArrowLeft className="h-4 w-4 text-muted-foreground" />
+              <ArrowLeft className="size-5" />
             </motion.button>
           )}
           <button type="button" onClick={onOpenProfile} disabled={!onOpenProfile} aria-label={`View ${chatName} profile`} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
-            <Avatar className="h-9 w-9">
+            <Avatar className="size-10">
               <AvatarImage src={chatAvatar} alt="" />
-              <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
+              <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">
                 {chatName.charAt(0)}
               </AvatarFallback>
             </Avatar>
             <span className="min-w-0">
-              <span className="block truncate font-semibold text-sm text-foreground">{chatName}</span>
-              <span className="block text-xs text-muted-foreground">
-                {isTyping ? <span className="text-primary">typing...</span> : isOnline ? <span className="text-fagram-online">online</span> : chatKind === "channel" ? "channel" : isGroup ? "group" : "View profile"}
+              <span className="block truncate text-[15px] font-semibold leading-tight text-foreground">{chatName}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {isTyping ? (
+                  <span className="text-foreground">typing…</span>
+                ) : isOnline ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-fagram-online" />
+                    online
+                  </span>
+                ) : chatKind === "channel" ? (
+                  "channel"
+                ) : isGroup ? (
+                  "group"
+                ) : (
+                  "View profile"
+                )}
               </span>
             </span>
           </button>
         </div>
-        <div className="flex items-center gap-0.5">
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 rounded-full hover:bg-muted transition-colors">
-            <Phone className="h-4 w-4 text-muted-foreground" />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} aria-label="Voice call" title="Voice call" className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+            <Phone className="size-[18px]" />
           </motion.button>
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 rounded-full hover:bg-muted transition-colors">
-            <Video className="h-4 w-4 text-muted-foreground" />
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} aria-label="Video call" title="Video call" className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+            <Video className="size-[18px]" />
           </motion.button>
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="p-1.5 rounded-full hover:bg-muted transition-colors">
-            <MoreVertical className="h-4 w-4 text-muted-foreground" />
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} aria-label="Chat options" title="Chat options" className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+            <MoreVertical className="size-[18px]" />
           </motion.button>
         </div>
       </div>
@@ -398,7 +412,7 @@ export function ChatArea({
       </div>
 
       {/* Input */}
-      <div className="border-t border-border p-3 glass-panel">
+      <div className="border-t border-border bg-background px-3 py-3">
         {(replyTo || editingMessage) && (
           <div className="mb-2 flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
             <div className="min-w-0 flex-1 border-l-2 border-primary pl-2">
@@ -440,15 +454,7 @@ export function ChatArea({
           </div>
         )}
 
-        <div className="flex items-center gap-2">
-          <TelegramMediaPicker
-            peer={peer}
-            disabled={isRecording || !!editingMessage}
-            onSelectEmoji={(emoji) => setNewMessage((current) => `${current}${emoji}`)}
-            onSelectSticker={(sticker) => onSendSticker?.(sticker)}
-            onSelectCustomEmoji={(emoji, documentId) => onSendCustomEmoji?.(emoji, documentId)}
-            onSelectGif={(queryId, resultId) => onSendGif?.(queryId, resultId)}
-          />
+        <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-card p-1.5 pl-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -462,26 +468,32 @@ export function ChatArea({
             whileTap={{ scale: 0.95 }}
             onClick={() => fileInputRef.current?.click()}
             disabled={isRecording || !!editingMessage || !onSendAttachment}
-            className="rounded-full p-1.5 transition-colors hover:bg-muted disabled:opacity-50"
+            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
             title="Attach a file"
             aria-label="Attach a file"
           >
-            <Paperclip className="h-4 w-4 text-muted-foreground" />
+            <Plus className="size-[18px]" />
           </motion.button>
-          <div className="flex-1">
-            <Input
-              placeholder={isRecording ? "Recording voice note…" : editingMessage ? "Edit message..." : replyTo ? "Write a reply..." : "Type a message..."}
-              value={newMessage}
-              onChange={(e) => {
-                setNewMessage(e.target.value);
-                if (e.target.value.trim()) onTyping?.();
-              }}
-              onKeyDown={handleKeyDown}
-              disabled={isRecording}
-              className="bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-full h-9 text-sm"
-              aria-label={editingMessage ? "Edit message" : "Message"}
-            />
-          </div>
+          <Input
+            placeholder={isRecording ? "Recording voice note…" : editingMessage ? "Edit message..." : replyTo ? "Write a reply..." : "Message"}
+            value={newMessage}
+            onChange={(e) => {
+              setNewMessage(e.target.value);
+              if (e.target.value.trim()) onTyping?.();
+            }}
+            onKeyDown={handleKeyDown}
+            disabled={isRecording}
+            className="h-9 min-w-0 flex-1 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
+            aria-label={editingMessage ? "Edit message" : "Message"}
+          />
+          <TelegramMediaPicker
+            peer={peer}
+            disabled={isRecording || !!editingMessage}
+            onSelectEmoji={(emoji) => setNewMessage((current) => `${current}${emoji}`)}
+            onSelectSticker={(sticker) => onSendSticker?.(sticker)}
+            onSelectCustomEmoji={(emoji, documentId) => onSendCustomEmoji?.(emoji, documentId)}
+            onSelectGif={(queryId, resultId) => onSendGif?.(queryId, resultId)}
+          />
           <motion.button
             type="button"
             whileHover={{ scale: 1.05 }}
@@ -493,12 +505,12 @@ export function ChatArea({
             }}
             disabled={isRequestingMicrophone || (!newMessage.trim() && !isRecording && !onSendVoice)}
             className={cn(
-              "rounded-full p-2.5 transition-all duration-200 disabled:opacity-50",
+              "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50",
               isRecording
                 ? "bg-destructive text-destructive-foreground"
                 : newMessage.trim()
-                ? "gradient-primary text-primary-foreground glow-primary"
-                : "bg-muted text-muted-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
             aria-label={isRecording ? "Send voice note" : newMessage.trim() ? "Send message" : "Record voice note"}
             title={isRecording ? "Send voice note" : newMessage.trim() ? "Send message" : "Record voice note"}

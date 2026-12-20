@@ -87,7 +87,7 @@ export function ChatSidebar({
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full gradient-primary text-primary-foreground"
+          className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full bg-primary text-primary-foreground"
         >
           All
         </motion.button>
@@ -141,7 +141,7 @@ export function ChatSidebar({
               <div className="relative">
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={chat.avatar} />
-                  <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
+                  <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold text-sm">
                     {chat.name.charAt(0)}
                   </AvatarFallback>
                 </Avatar>
@@ -161,7 +161,7 @@ export function ChatSidebar({
                     <span className="text-xs text-muted-foreground truncate">{chat.lastMessage}</span>
                   )}
                   {chat.unreadCount > 0 && (
-                    <Badge className="gradient-primary text-primary-foreground text-[10px] h-4 min-w-4 flex items-center justify-center rounded-full border-0">
+                    <Badge className="bg-primary text-primary-foreground text-[10px] h-4 min-w-4 flex items-center justify-center rounded-full border-0">
                       {chat.unreadCount}
                     </Badge>
                   )}

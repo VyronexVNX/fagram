@@ -139,7 +139,7 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
       </DialogTrigger>
       <DialogContent className="sm:max-w-md glass-panel border-border">
         <DialogHeader>
-          <DialogTitle className="font-display text-lg gradient-text">Start New Chat</DialogTitle>
+          <DialogTitle className="font-display text-lg text-foreground">Start New Chat</DialogTitle>
         </DialogHeader>
         
         <div className="space-y-4">
@@ -194,7 +194,7 @@ export function NewChatDialog({ currentUserId, onConversationCreated }: NewChatD
                     <div className="relative">
                       <Avatar className="h-10 w-10">
                         <AvatarImage src={user.avatar_url || undefined} />
-                        <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground font-semibold text-sm">
+                        <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold text-sm">
                           {(user.display_name || user.username).charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>

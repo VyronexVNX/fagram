@@ -126,7 +126,7 @@ export function MessageBubble({
       {!isSent && showAvatar && (
         <Avatar className="h-7 w-7">
           <AvatarImage src={chatAvatar} />
-          <AvatarFallback className="bg-gradient-to-br from-fagram-primary to-fagram-secondary text-primary-foreground text-[10px] font-semibold">
+          <AvatarFallback className="bg-secondary text-[10px] font-semibold text-secondary-foreground">
             {(message.senderName || chatName).charAt(0)}
           </AvatarFallback>
         </Avatar>
@@ -135,19 +135,19 @@ export function MessageBubble({
 
       <div
         className={cn(
-          "max-w-[75%] px-3 py-2",
-          isSent ? "message-bubble-sent text-primary-foreground" : "message-bubble-received text-foreground",
+          "max-w-[78%] px-3 py-2",
+          isSent ? "message-bubble-sent" : "message-bubble-received",
           message.failed && "ring-1 ring-destructive/60"
         )}
       >
         {!isSent && showSenderName && message.senderName && (
-          <p className="text-[11px] font-semibold text-primary mb-0.5 truncate max-w-[220px]">
+          <p className="text-[11px] font-semibold text-foreground mb-0.5 truncate max-w-[220px]">
             {message.senderName}
           </p>
         )}
 
         {isImage && (
-          <div className="relative -mx-1 mb-1 flex min-h-20 items-center justify-center overflow-hidden rounded-lg bg-black/20">
+          <div className="relative -mx-1 mb-1 flex min-h-20 items-center justify-center overflow-hidden rounded-lg bg-muted">
             {mediaUrl ? (
               <img
                 src={mediaUrl}
@@ -162,7 +162,7 @@ export function MessageBubble({
                 type="button"
                 onClick={() => void loadMedia().catch(() => {})}
                 disabled={!onLoadMedia}
-                className="px-3 py-2 text-xs text-primary-foreground underline underline-offset-2 disabled:opacity-50"
+                className="px-3 py-2 text-xs text-foreground underline underline-offset-2 disabled:opacity-50"
                 aria-label={`Load ${mediaKind || "image"}`}
               >
                 Load {mediaKind === "gif" ? "GIF" : mediaKind}
@@ -185,10 +185,10 @@ export function MessageBubble({
               }
             }}
             disabled={loadingMedia}
-            className="my-1 flex w-full items-center gap-2 rounded-lg bg-black/15 px-2 py-1.5 text-left transition-colors hover:bg-black/25 disabled:opacity-70"
+            className="my-1 flex w-full items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-70"
             aria-label={mediaUrl ? `Download ${message.mediaFileName || "document"}` : `Load ${message.mediaFileName || "document"}`}
           >
-            <div className="rounded-md bg-primary/20 p-1.5">
+            <div className="rounded-md bg-secondary p-1.5">
               {loadingMedia ? <Loader2 className="size-4 animate-spin" /> : mediaUrl ? <Download className="size-4" /> : <FileText className="size-4" />}
             </div>
             <div className="min-w-0 flex-1">
@@ -214,7 +214,7 @@ export function MessageBubble({
                 type="button"
                 onClick={() => void loadMedia().catch(() => {})}
                 disabled={loadingMedia || !onLoadMedia}
-                className="flex w-full items-center gap-2 rounded-lg bg-black/15 px-3 py-2 text-left text-xs hover:bg-black/25 disabled:opacity-70"
+                className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-left text-xs hover:bg-accent disabled:opacity-70"
               >
                 {loadingMedia ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                 Load video · {formatBytes(message.mediaSize)}
@@ -232,7 +232,7 @@ export function MessageBubble({
                 type="button"
                 onClick={() => void loadMedia().catch(() => {})}
                 disabled={loadingMedia || !onLoadMedia}
-                className="flex w-full items-center gap-2 rounded-lg bg-black/15 px-3 py-2 text-left text-xs hover:bg-black/25 disabled:opacity-70"
+                className="flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2 text-left text-xs hover:bg-accent disabled:opacity-70"
               >
                 {loadingMedia ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                 Load voice message
@@ -252,7 +252,7 @@ export function MessageBubble({
               const emoji = isCustom ? "Sticker" : reaction.emoji;
               const className = cn(
                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
-                reaction.chosen ? "border-primary bg-primary/15" : "border-border bg-background/40"
+                reaction.chosen ? "border-foreground/70 bg-secondary" : "border-border bg-transparent"
               );
               return isCustom ? (
                 <span key={reaction.emoji} className={className} aria-label={`Custom reaction, ${reaction.count}`}>
@@ -276,7 +276,7 @@ export function MessageBubble({
         )}
 
         <div className={`flex items-center gap-1 mt-0.5 ${isSent ? "justify-end" : "justify-start"}`}>
-          <span className={`text-[10px] ${isSent ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+          <span className="text-[10px] text-muted-foreground">
             {format(message.timestamp, "HH:mm")}
           </span>
           {isSent && (
@@ -290,11 +290,11 @@ export function MessageBubble({
                   <AlertCircle className="h-3 w-3 text-destructive" />
                 </button>
               ) : message.pending ? (
-                <Clock className="h-3 w-3 text-primary-foreground/60" />
+                <Clock className="h-3 w-3 text-muted-foreground" />
               ) : message.isRead ? (
-                <CheckCheck className="h-3 w-3 text-primary-foreground/80" />
+                <CheckCheck className="h-3 w-3 text-muted-foreground" />
               ) : (
-                <Check className="h-3 w-3 text-primary-foreground/70" />
+                <Check className="h-3 w-3 text-muted-foreground" />
               )}
             </>
           )}
