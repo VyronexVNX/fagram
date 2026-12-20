@@ -1,4 +1,4 @@
-const CACHE_NAME = "fagram-shell-v3";
+const CACHE_NAME = "fagram-shell-v4";
 const APP_SHELL_URL = new URL("/", self.location.origin).href;
 const PRECACHE_URLS = [
   APP_SHELL_URL,
