@@ -63,7 +63,9 @@ export function ChatList({
     <section className="flex h-full min-h-0 flex-col border-r border-border bg-background" aria-label="Conversations">
       <header className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
         <h1 className="flex items-baseline gap-0.5">
-          <FagramLogo size="sm" />
+          <span aria-hidden="true" className="inline-flex">
+            <FagramLogo size="sm" />
+          </span>
           <span className="text-[10px] font-semibold text-muted-foreground" aria-hidden="true">
             ®
           </span>
