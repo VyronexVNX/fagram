@@ -13,6 +13,10 @@ dist-ssr
 .vite-clean/
 *.local
 
+# Environment files contain secrets and host-specific config
+.env
+.env.*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
